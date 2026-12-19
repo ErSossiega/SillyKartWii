@@ -1,11 +1,10 @@
 #include <MarioKartWii/Kart/KartManager.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
+#include <Race/ChargeJumps.hpp>
 #include <Race/UltraMiniTurbos.hpp>
 #include <Sound/MiscSound.hpp>
 #include <PulsarSystem.hpp>
 #include <SillyKartWii.hpp>
-
-
 
 namespace Pulsar {
 namespace Race {
@@ -35,9 +34,7 @@ const char* ExpPlayerEffects::SMTNames[8] ={
 };
 
 //Needed so that other players display the correct effect
-//Indexed by player id: 24 racers with Race/Players24, 12 entries were written past by racers 13-24
-bool umtState[24]; //false = no UMT  true = UMT buff active expanding Kart::Movement just for this doesn't seem like the plan
-
+bool umtState[12]; //false = no UMT  true = UMT buff active expanding Kart::Movement just for this doesn't seem like the plan
 
 kmWrite32(0x8057ee5c, 0x2c050004); //changes >= 3 to >= 4 for UMT
 kmWrite32(0x8057ef30, 0x2c000001); //changes check from if != 2 to if = 1, so that when in a SMT the function keeps going
@@ -59,20 +56,16 @@ void CreateUMT(Kart::Movement& movement) {
 kmBranch(0x8057efdc, CreateUMT);
 
 kmWrite32(0x80588894, 0x2c000003); //changes >= 2 to >= 3 for SMT
-kmWrite32(0x8058889c, 0x2c000003); //changes check from if != 1 to if = 3, so that when in a MT the function keeps going
-kmWrite32(0x805888a8, 0x418200A4); //if in charge state 2, skip to SetBikeDriftTiers
+kmWrite32(0x8058889c, 0x2c000000); //Allow bike charge states 1 and 2, but not state 0.
+kmWrite32(0x805888a8, 0x4d820020); //Return only when the compare above found state 0.
 kmWrite32(0x80588928, 0x60000000); //removed fixed 270 write to mtCharge
 kmWrite32(0x80588938, 0x7c040378); //setup "charged" for next function
 kmWrite32(0x8058893c, 0x48000010); //takes MT charge check and parses it into SetBikeDriftTiers
 void SetBikeDriftTiers(Kart::MovementBike& movement, bool charged){
     if (charged){
         movement.driftState = 2;
-        KartType type = movement.GetType();
         const s16 mtCharge = movement.mtCharge;
-        const GameMode gameMode = Racedata::sInstance->racesScenario.settings.gamemode;
-        if (type == OUTSIDE_BIKE){
-            if (mtCharge >= 570) movement.driftState = 3;
-        }
+        if (mtCharge >= 570) movement.driftState = 3;
     }
 }
 kmBranch(0x8058894c, SetBikeDriftTiers);
@@ -101,10 +94,18 @@ bool UpdateSpeedMultiplier(Kart::Boost& boost, bool* boostEnded) {
     bool* state = umtState;
     const float umtMultiplier = 1.32f; //10% faster
     const float defaultMTMultiplier = 1.2f;
+    const float chargeJumpMultipliers[4] = {defaultMTMultiplier, defaultMTMultiplier,
+        defaultMTMultiplier + 0.06f, umtMultiplier};
 
-    if(!isBoosting) state[id] = false;
-    if(boost.multiplier == defaultMTMultiplier || boost.multiplier == umtMultiplier) {
-        if(state[id]) boost.multiplier = umtMultiplier;
+    if(!isBoosting) {
+        state[id] = false;
+        chargeJumpBoostTiers[id] = 0;
+    }
+    const bool isKnownMtMultiplier = boost.multiplier == defaultMTMultiplier || boost.multiplier == umtMultiplier
+        || boost.multiplier == chargeJumpMultipliers[2];
+    if(isKnownMtMultiplier) {
+        if(chargeJumpBoostTiers[id] != 0) boost.multiplier = chargeJumpMultipliers[chargeJumpBoostTiers[id]];
+        else if(state[id]) boost.multiplier = umtMultiplier;
         else boost.multiplier = defaultMTMultiplier;
     }
     return isBoosting;
@@ -191,14 +192,24 @@ void LoadOrangeSparkEffects(ExpPlayerEffects& effects, EGG::Effect** effectArray
     KartType type = effects.kartPlayer->GetType();
     const u32 mtCharge = effects.kartPlayer->pointers.kartMovement->mtCharge;
     const GameMode gameMode = Racedata::sInstance->racesScenario.settings.gamemode;
-    if(mtCharge >= 570 && type == OUTSIDE_BIKE) {
+    const u8 chargeJumpTier = GetChargeJumpChargeTier(effects.playerId);
+    if(chargeJumpTier >= 3 && System::sInstance->IsContext(PULSAR_UMTS)) {
+        effects.CreateAndUpdateEffectsByIdx(effects.rk_purpleMT, 0, 2, playerMat2, wheelPos, updateScale);
+        effects.FollowFadeEffectsByIdx(effects.rk_orangeMT, 0, 2, playerMat2, wheelPos, updateScale);
+        effects.FollowFadeEffectsByIdx(effectArray, firstEffectIndex, lastEffectIndex, playerMat2, wheelPos, updateScale);
+    }
+    else if(chargeJumpTier >= 2 || (mtCharge >= 570 && type == OUTSIDE_BIKE)) {
         effects.CreateAndUpdateEffectsByIdx(effects.rk_orangeMT, 0, 2, playerMat2, wheelPos, updateScale);
         effects.FollowFadeEffectsByIdx(effectArray, firstEffectIndex, lastEffectIndex, playerMat2, wheelPos, updateScale);
     }
     else effects.CreateAndUpdateEffectsByIdx(effectArray, firstEffectIndex, lastEffectIndex, playerMat2, wheelPos, updateScale);
 };
 kmBranch(0x806a2f60, LoadOrangeSparkEffects);
+kmBranch(0x806a2fa4, LoadOrangeSparkEffects);
 kmBranch(0x806a3004, LoadOrangeSparkEffects);
+kmBranch(0x806a3058, LoadOrangeSparkEffects);
+kmBranch(0x806a30c0, LoadOrangeSparkEffects);
+kmBranch(0x806a3114, LoadOrangeSparkEffects);
 
 //Fade the sparks
 void FadeLeftPurpleSparkEffects(ExpPlayerEffects& effects, EGG::Effect** effectArray, u32 firstEffectIndex, u32 lastEffectIndex, const Mtx34& playerMat2, const Vec3& wheelPos, bool updateScale) {
@@ -222,8 +233,16 @@ kmCall(0x80698dcc, FadeRightPurpleSparkEffects);
 void FadeOrangeSparkEffects(ExpPlayerEffects& effects, EGG::Effect** effectArray, u32 firstEffectIndex, u32 lastEffectIndex, const Mtx34& playerMat2, const Vec3& wheelPos, bool updateScale){
     effects.FollowFadeEffectsByIdx(effectArray, firstEffectIndex, lastEffectIndex, playerMat2, wheelPos, updateScale);
     effects.FollowFadeEffectsByIdx(effects.rk_orangeMT, 0, 2, playerMat2, wheelPos, updateScale);
+    if(System::sInstance->IsContext(PULSAR_UMTS)) {
+        effects.FollowFadeEffectsByIdx(effects.rk_purpleMT, 0, 2, playerMat2, wheelPos, updateScale);
+    }
 };
+kmBranch(0x806a31b0, FadeOrangeSparkEffects);
+kmBranch(0x806a31cc, FadeOrangeSparkEffects);
 kmBranch(0x806a31fc, FadeOrangeSparkEffects);
+kmBranch(0x806a3218, FadeOrangeSparkEffects);
+kmBranch(0x806a3248, FadeOrangeSparkEffects);
+kmBranch(0x806a3264, FadeOrangeSparkEffects);
 
 int PatchDriftStateCheck(const Kart::Player& kartPlayerPlayer) {
     u32 driftState = kartPlayerPlayer.GetDriftState();
@@ -231,6 +250,7 @@ int PatchDriftStateCheck(const Kart::Player& kartPlayerPlayer) {
     return driftState;
 };
 kmCall(0x8069807c, PatchDriftStateCheck);
+kmCall(0x80698fbc, PatchDriftStateCheck);
 
 //Purple boosts
 //kmWrite32(0x806a3d00, 0x7FA4EB78);
