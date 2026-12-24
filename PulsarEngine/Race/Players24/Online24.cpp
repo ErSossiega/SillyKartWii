@@ -564,6 +564,8 @@ static const void* GetRACEDATAPacket(const RKNet::PacketMgr* mgr, u32 id) {
 
 static const WordPatch words[] ={
 #include <Race/Players24/Online24Net.inc>
+    { 0x8065119c, 0x2815000c, 0x28150018 },
+    { 0x806516ac, 0x2818000c, 0x28180018 },
 };
 
 static const HookPatch hooks[] ={

@@ -321,8 +321,6 @@ const char* System::ttModeFolders[] ={ "150", "200", "150F", "200F" };
 // The NOP at 0x80542D9C (and region equivalents) frees up heap during initialization
 kmWrite32(0x8053FD70, 0x48000034);
 kmWrite32(0x80542D9C, 0x60000000); // PAL: THIS IS THE FIX FOR DSI CRASH - frees up heap space
-kmRegionWrite32(0x80542C1C, 0x60000000, 'J'); // NTSC-J: 0x80542D9C - 0x180 (fixes RacedataScenario crash)
-kmRegionWrite32(0x80531E1C, 0x60000000, 'K'); // NTSC-K
 kmWrite32(0x80531F80, 0x4E800020);
 kmWrite32(0x805407B8, 0x4800003C);
 kmWrite32(0x805408B4, 0x4800003C);

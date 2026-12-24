@@ -1,6 +1,8 @@
 #include <Ghost/GhostManager.hpp>
 #include <Settings/Settings.hpp>
 #include <IO/IO.hpp>
+#include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <core/rvl/os/OS.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
 
 namespace Pulsar {
@@ -422,6 +424,16 @@ kmCall(0x80639e54, SetCorrectGhostRaceSlot);
 kmCall(0x80639fb0, SetCorrectGhostRaceSlot);
 
 kmWrite32(0x8085b260, 0x60000000); //nop the check that replaces the currently raced ghost ONLY if it's a new best time and your pb
+
+static void LoadGhostGroupIfListed(RKSYS::Mgr& rksys, u32 licenseIdx, GhostGroup& group) {
+    if(group.files == nullptr || group.hasLoaded == nullptr) {
+        OS::Report("Ghosts: a ghost group (type %d) has no lists (no memory for them), it stays empty\n", group.ghostType);
+        group.count = 0;
+    }
+    rksys.LoadGhostGroupAsync(licenseIdx, group);
+}
+kmCall(0x80621184, LoadGhostGroupIfListed);
+kmCall(0x8062119c, LoadGhostGroupIfListed);
 }//namespace Ghosts
 }//namespace Pulsar
 

@@ -8,6 +8,12 @@
 namespace Pulsar {
 namespace UI {
 
+static void SetPaneVtxColors(LayoutUIControl* control, const char* paneName, u8 r, u8 g, u8 b) {
+    nw4r::lyt::Pane* pane = control->layout.GetPaneByName(paneName);
+    if(pane == nullptr) return;
+    for(u32 i = 0; i < 4; ++i) pane->SetVtxColor(i, nw4r::ut::Color(r, g, b, 0xFF));
+}
+
 // Hook InitSelf to enable HudSlotColorEnable for timer panes
 void CtrlRaceTimeInitSelfHook(CtrlRaceTime* raceTime) {
     raceTime->CtrlRaceTime::InitSelf();
@@ -76,17 +82,16 @@ static void UpdateRainbowForTimer() {
         nw4r::lyt::Pane* testPane = layoutCtrl->layout.GetPaneByName("time_01");
         
         if(testPane != nullptr) {
-            // Found timer control - apply rainbow to all timer panes using ONLY tevColours[1]
-            SetPaneColors(layoutCtrl, "time_01", r, g, b);
-            SetPaneColors(layoutCtrl, "time_02", r, g, b);
-            SetPaneColors(layoutCtrl, "time_03", r, g, b);
-            SetPaneColors(layoutCtrl, "time_04", r, g, b);
-            SetPaneColors(layoutCtrl, "time_05", r, g, b);
-            SetPaneColors(layoutCtrl, "time_06", r, g, b);
-            SetPaneColors(layoutCtrl, "coron00", r, g, b);
-            SetPaneColors(layoutCtrl, "coron01", r, g, b);
-            SetPaneColors(layoutCtrl, "set_p", r, g, b);
-            SetPaneColors(layoutCtrl, "race_null", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_01", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_02", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_03", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_04", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_05", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "time_06", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "coron00", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "coron01", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "set_p", r, g, b);
+            SetPaneVtxColors(layoutCtrl, "race_null", r, g, b);
         }
     }
     // When rainbow is disabled, HudSlotColorEnable (called in InitSelf hook) applies static colors

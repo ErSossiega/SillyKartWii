@@ -8,7 +8,7 @@ namespace Pulsar {
 namespace Race {
 
 namespace {
-enum { MAX_KART_PLAYERS = 12 };
+enum { MAX_KART_PLAYERS = 24 };
 const u32 STEERING_INPUT_MASK = 0x2000 | 0x1000000;
 const u32 DRIFT_INPUT = 0x4;
 const u32 HOP_FLAG = 0x80000;
@@ -23,7 +23,7 @@ const float CHARGE_STEERING_FACTOR = 0.5f;
 // Helper function to check if charge jump button is pressed (B without R, or 1 button)
 bool IsChargeJumpButtonPressed(u8 playerId, u16 buttonRaw) {
     const Raceinfo* raceinfo = Raceinfo::sInstance;
-    if(!raceinfo || !raceinfo->players || playerId >= 12) return false;
+    if(!raceinfo || !raceinfo->players || playerId >= MAX_KART_PLAYERS) return false;
     
     const RaceinfoPlayer* player = raceinfo->players[playerId];
     if(!player) return false;
@@ -438,7 +438,7 @@ u8 GetChargeJumpChargeTier(u8 playerId) {
     return playerDriftStates[playerId].turboTier;
 }
 
-u8 chargeJumpBoostTiers[12];
+u8 chargeJumpBoostTiers[24];
 
 
 kmCall(0x80578ddc, UpdateManualDriftWithChargeJump);

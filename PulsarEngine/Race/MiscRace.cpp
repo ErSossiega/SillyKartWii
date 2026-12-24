@@ -232,5 +232,7 @@ kmCall(0x80623df4, EnhancedPauseMenu2);
 kmWrite32(0x80859068, 0x48000808);
 kmWrite32(0x80858e38, 0x48000040);
 
+kmWrite32(0x8073f490, 0xc0230010);
+
 }//namespace Race
 }//namespace Pulsar

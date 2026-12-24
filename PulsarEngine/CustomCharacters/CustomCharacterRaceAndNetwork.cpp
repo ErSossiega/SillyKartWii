@@ -1,7 +1,12 @@
 #include <CustomCharacters/CustomCharacters.hpp>
 #include <core/rvl/os/OSCache.hpp>
+#include <Race/Players24/Players24.hpp>
+#include <Race/Players24/Online24.hpp>
 
 namespace Pulsar {
+namespace DisplayFc {
+void displayFcAndCountry(LayoutUIControl *control, unsigned int playerId);
+}
 namespace CustomCharacters {
 
 // Tico models are placement-new constructed by the vanilla driver model path.
@@ -172,7 +177,8 @@ kmCall(0x807f0580, SetRaceCharacterNameHook);
 kmCall(0x807f06b0, SetRaceCharacterNameHook); 
 
 bool RaceResultUsesMiiName(const RacedataScenario &scenario, u8 playerId) {
-    const RacedataPlayer &player = scenario.players[playerId];
+    if (Players24::HasNoMiiSlot(playerId)) return false;
+    const RacedataPlayer &player = Players24::GetPlayer(scenario, playerId);
     if (IsMiiCharacter(player.characterId)) return true;
     return (IsOnlineRaceMode(scenario.settings.gamemode) || scenario.localPlayerCount > 1) && player.playerType != PLAYER_CPU;
 }
@@ -180,12 +186,17 @@ bool RaceResultUsesMiiName(const RacedataScenario &scenario, u8 playerId) {
 void FillRaceResultNameHook(CtrlRaceResult *result, u8 playerId) {
     const Racedata *racedata = Racedata::sInstance;
     SectionMgr *sectionMgr = SectionMgr::sInstance;
-    if (result == nullptr || racedata == nullptr || sectionMgr == nullptr || sectionMgr->sectionParams == nullptr || playerId >= racedata->racesScenario.playerCount) {
-        return;
-    }
+    if (result == nullptr || racedata == nullptr || sectionMgr == nullptr || sectionMgr->sectionParams == nullptr) return;
     const RacedataScenario &scenario = racedata->racesScenario;
-    const RacedataPlayer &player = scenario.players[playerId];
-    if (RaceResultUsesMiiName(scenario, playerId)) {
+    const u8 playerCount = Players24::HasExtraRacers() ? Players24::GetRacePlayerCount() : scenario.playerCount;
+    if (playerId >= playerCount) return;
+    const RacedataPlayer &player = Players24::GetPlayer(scenario, playerId);
+    static wchar_t onlineNames[Players24::maxPlayers][16];
+    if (playerId < Players24::maxPlayers && Players24::GetRacerName(playerId, onlineNames[playerId], 16)) {
+        Text::Info info;
+        info.strings[0] = onlineNames[playerId];
+        result->SetTextBoxMessage("player_name", UI::BMG_TEXT, &info);
+    } else if (RaceResultUsesMiiName(scenario, playerId)) {
         Text::Info info;
         info.miis[0] = sectionMgr->sectionParams->playerMiis.GetMii(playerId);
         result->SetTextBoxMessage("player_name", UI::BMG_MII_NAME, &info);
@@ -193,6 +204,7 @@ void FillRaceResultNameHook(CtrlRaceResult *result, u8 playerId) {
         result->SetTextBoxMessage("player_name", GetCharacterBMGId(player.characterId, true), nullptr);
     }
     result->ResetTextBoxMessage("time");
+    DisplayFc::displayFcAndCountry(result, playerId);
 }
 kmBranch(0x807f52f4, FillRaceResultNameHook); 
 
