@@ -855,6 +855,9 @@ StartInner__Q24Kart5TrickFQ24Kart13TrickCategory = 0x8057616c
 ApplyLightning__Q24Kart8MovementFv = 0x80580438
 ApplyLightningEffect__Q24Kart8MovementFiii = 0x80580778
 UpdateSlipstream__Q24Kart8MovementFv = 0x80586fa8
+UpdateDir__Q24Kart8MovementFv = 0x8057a140
+UpdateManualDrift__Q24Kart8MovementFv = 0x8057dc44
+ReleaseMt__Q24Kart8MovementFii = 0x80582f9c
 
 #KartBoost
 Update__Q24Kart5BoostFPb = 0x80588e24
@@ -2729,3 +2732,11 @@ GetCurSection__12CtrlRaceTimeFv = 0x807f8288
 IsPaused__12CtrlRaceTimeFP7Section = 0x807f8280
 OnUpdate__12CtrlRaceTimeFv = 0x807f7ec0
 InitSelf__12CtrlRaceTimeFv = 0x807f7c6c
+
+OSSleepTicks = 0x801aaca8
+recvfrom = 0x800f1340
+LoadGhostGroupAsync__Q25RKSYS3MgrFUiR10GhostGroup = 0x80549dac
+Reset__16MenuKartModelMgrFUc = 0x808332e8
+AllocFromExpHeapEx__3MEMFPQ23MEM9iHeapHeadUii = 0x80198d88
+FreeToExpHeap__3MEMFPQ23MEM9iHeapHeadPv = 0x80199038
+ResetAllkartArchivesLoaders__10ArchiveMgrFv = 0x805423bc

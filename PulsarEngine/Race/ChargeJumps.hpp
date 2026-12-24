@@ -6,7 +6,7 @@
 namespace Pulsar {
 namespace Race {
 
-extern u8 chargeJumpBoostTiers[12];
+extern u8 chargeJumpBoostTiers[24];
 u8 GetChargeJumpChargeTier(u8 playerId);
 
 }//namespace Race

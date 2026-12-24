@@ -59,7 +59,6 @@ typedef void (*CopyMiiFunc)(MiiGroup* group, MiiGroup* source, u32 sourceIdx, u3
 typedef void (*PlayerMiiFunc)(MiiGroup* group, u32 idx, u32 aid, u32 slot);
 
 static void AddPlayersPastAid12(HookRegs& regs, u32) {
-    if(selectRows <= vanillaPlayers) return;
     Pages::SELECTStageMgr* page = reinterpret_cast<Pages::SELECTStageMgr*>(regs.gpr[15]);
     const RKNet::Controller* controller = RKNet::Controller::sInstance;
     const RKNet::USERHandler* user = RKNet::USERHandler::sInstance;

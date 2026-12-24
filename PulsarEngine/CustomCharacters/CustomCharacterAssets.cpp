@@ -324,7 +324,11 @@ bool MenuKartArchiveExists(const char *postfix, u32 gamemode) {
 const char *MenuKartArchivePostfix(CharacterId character, u32 gamemode) {
     const char *customPostfix = GeneratedCustomPostfix(character, SelectedTable(character));
     if (customPostfix != nullptr && MenuKartArchiveExists(customPostfix, gamemode)) return customPostfix;
-    return GetDefaultCharacterPostfix(character);
+    const char *postfix = GetDefaultCharacterPostfix(character);
+    if (MiiCIndex(character) < MII_C_COUNT && !MenuKartArchiveExists(postfix, gamemode)) {
+        return GetDefaultCharacterPostfix(static_cast<CharacterId>(character - 2));
+    }
+    return postfix;
 }
 
 const char **BeginMenuKartNameSwap(CharacterId character, u32 gamemode, const char *&oldName) {

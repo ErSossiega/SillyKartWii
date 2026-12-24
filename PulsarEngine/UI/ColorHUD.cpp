@@ -1,6 +1,7 @@
 #include <SillyKartWii.hpp>
 #include <Settings/Settings.hpp>
 #include <UI/RainbowHUD.hpp>
+#include <core/nw4r/lyt/Pane.hpp>
 #include <MarioKartWii/UI/Ctrl/UIControl.hpp>
 
 namespace Pulsar {
@@ -71,6 +72,13 @@ void GetHUDColor(void* self, RGBA16* c0, RGBA16* c1) {
 }
 kmBranch(0x805f03dc, GetHUDColor);
 kmBranch(0x805f0440, GetHUDColor);
+
+static void SetHUDVtxColor(nw4r::lyt::Pane* pane, u32 idx, nw4r::ut::Color color) {
+    const u8 rainbowSetting = Settings::Mgr::Get().GetSettingValue(Settings::SETTINGSTYPE_MISC, SETTINGMISC_RADIO_RAINBOW_HUD);
+    if(rainbowSetting == MISCSETTING_RAINBOW_HUD_ENABLED) color = nw4r::ut::Color(0xFF, 0xFF, 0xFF, 0xFF);
+    pane->SetVtxColor(idx, color);
+}
+kmCall(0x807ec1dc, SetHUDVtxColor);
 
 
 

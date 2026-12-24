@@ -49,12 +49,13 @@ static void ResultRowFile(HookRegs& regs, u32) {
 static void ResultRowColumns(HookRegs& regs, u32) {
     if(!HasResultColumns() || UsesLayout24(reinterpret_cast<const void*>(regs.gpr[30]))) return;
     const u8* control = reinterpret_cast<const u8*>(regs.gpr[30]);
-    const float scale = 0.62f;
-    const float offset = control[0x174] <= 12 ? -195.0f : 195.0f;
+    const float scale = 0.5f;
+    const float side = control[0x174] <= 12 ? -1.0f : 1.0f;
     float* transform = reinterpret_cast<float*>(regs.gpr[30] + 4);
     for(int block = 4; block > 0; --block, transform += 6) {
         if(block == 2) continue;
-        transform[0] = transform[0] * scale + offset;
+        const float offset = block == 4 ? 160.0f : 208.0f;
+        transform[0] = transform[0] * scale + side * offset;
         transform[3] *= scale;
         transform[4] *= scale;
     }

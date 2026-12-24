@@ -69,10 +69,12 @@ bool IsSupportedDisc() {
     return region == 'P' || region == 'E' || region == 'J' || region == 'K';
 }
 
+static u8 discRegion = 0;
 u32 Port(u32 palAddress) {
     const RegionRange* ranges;
     u32 count;
-    switch(Read32(0x80000000) & 0xFF) {
+    if(discRegion == 0) discRegion = Read32(0x80000000) & 0xFF;
+    switch(discRegion) {
         case 'P': return palAddress;
         case 'E': ranges = rangesE; count = P24_COUNT(rangesE); break;
         case 'J': ranges = rangesJ; count = P24_COUNT(rangesJ); break;
