@@ -1,14 +1,24 @@
 #include <kamek.hpp>
 #include <MarioKartWii/Audio/AudioManager.hpp>
+#include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <MarioKartWii/Audio/SinglePlayer.hpp>
+#include <MarioKartWii/Audio/Actors/KartActor.hpp>
 #include <MarioKartWii/Audio/Other/AudioStreamsMgr.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
+#include <MarioKartWii/Scene/GameScene.hpp>
+#include <core/nw4r/snd/BasicSound.hpp>
 #include <Sound/MiscSound.hpp>
 #include <Settings/Settings.hpp>
 
 namespace Pulsar {
 namespace Sound {
 using namespace nw4r;
+
+// Volume helper functions
+static float GetVolumeScale(Settings::Type settingsPage, u32 settingId) {
+    u8 value = Settings::Mgr::Get().GetSettingValue(settingsPage, settingId);
+    return value / 10.0f;  // 0-10 scale to 0.0-1.0
+}
 
 //RaceAudioMgr SetRaceState patch that skips the entire func, effectively disabling the mgr
 static void DisableRaceMusic(Audio::SinglePlayer& singlePlayer, u32 soundId, s16 delay) {
@@ -96,6 +106,30 @@ static float CheckFanfare(const Audio::SinglePlayer& singlePlayer) {
     else return -1.0f;
 }
 kmCall(0x80857860, CheckFanfare);
+
+// Volume control hooks
+static void SetPlayerVolume(snd::SoundPlayer& player, float volume) {
+    const snd::SoundPlayer& musicPlayer = Audio::Manager::sInstance->soundArchivePlayer->soundPlayerArray[Audio::AUDIO_TRACK_BRSTM];
+    if(&player == &musicPlayer && Settings::Mgr::IsCreated()) {
+        const GameScene* scene = GameScene::GetCurrent();
+        if(scene != nullptr) {
+            if(scene->id == SCENE_ID_RACE) {
+                volume *= GetVolumeScale(Settings::SETTINGSTYPE_SOUND, SETTINGSOUND_SCROLL_RACEMUSICVOLUME);
+            }
+            else {
+                volume *= GetVolumeScale(Settings::SETTINGSTYPE_SOUND, SETTINGSOUND_SCROLL_MENUMUSICVOLUME);
+            }
+        }
+    }
+    player.SetVolume(volume);
+}
+kmCall(0x8070f438, SetPlayerVolume);
+
+static void PlayEngineSound(Audio::KartActor& kartActor, u32 engineSoundId, float pitch, float volume) {
+    volume *= GetVolumeScale(Settings::SETTINGSTYPE_SOUND, SETTINGSOUND_SCROLL_ENGINEVOLUME);
+    kartActor.PlayEngineSound(engineSoundId, pitch, volume);
+}
+kmCall(0x806fb2d4, PlayEngineSound);
 
 snd::SoundStartable::StartResult PlayExtBRSEQ(snd::SoundStartable& startable, Audio::Handle& handle, const char* fileName, const char* labelName, bool hold) {
     snd::SoundStartable::StartInfo startInfo;
