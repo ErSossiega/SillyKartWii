@@ -98,6 +98,7 @@ public:
     float GetAnimationDelay() const; //8063d288
     void SetParentControlGroup(ControlGroup* controlGroup, u32 curZIdx); //8063d398
     void SetSoundIds(u32 onEntranceSoundId, u32 onExitSoundId); //8063d3a4
+    void CalcPositions();
 
     PositionAndScale positionAndscale[4]; //0x4
     ControlGroup* parentGroup; //0x64 

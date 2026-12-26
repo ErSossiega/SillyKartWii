@@ -254,6 +254,9 @@ enum BMG {
     // Character settings page title
     BMG_CHARACTER_PAGE_TITLE = 0x2A30,
 
+    BMG_SAVESTATES_OFF = 0x2c02,
+    BMG_SAVESTATES_ON = 0x2c03,
+
     //ADD 0x50000 to all of these for YOUR settings, 0x52f01 = the button text etc...
     BMG_SETTINGS_PAGE = 0x2f01,
     BMG_SETTINGS_BOTTOM = 0x2f10,
