@@ -81,19 +81,20 @@ void PauseButtons::OnButtonClick(PushButton& button, u32 hudSlotId) {
 
 static u32 GetButtonCount(Pages::TTPause* page) {
     if(!HasSaveStateButtons()) return page->Pages::TTPause::GetButtonCount();
-    return page->Pages::TTPause::GetButtonCount();
+    page->onButtonClickHandler.ptmf = &PauseButtons::OnButtonClick;
+    return pauseButtonCount;
 }
 kmWritePointer(0x808bded8, GetButtonCount);
 
 static const u32* GetVariantsIdxArray(const Pages::TTPause* page) {
     if(!HasSaveStateButtons()) return page->Pages::TTPause::GetVariantsIdxArray();
-    return page->Pages::TTPause::GetVariantsIdxArray();
+    return pauseButtons;
 }
 kmWritePointer(0x808bdedc, GetVariantsIdxArray);
 
 static const char* GetButtonsBRCTRName(const Pages::TTPause* page) {
     if(!HasSaveStateButtons()) return page->Pages::TTPause::GetButtonsBRCTRName();
-    return page->Pages::TTPause::GetButtonsBRCTRName();
+    return "PauseMenuTimeAttackSP";
 }
 kmWritePointer(0x808bdee4, GetButtonsBRCTRName);
 
