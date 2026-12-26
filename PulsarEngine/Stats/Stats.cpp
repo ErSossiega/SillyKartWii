@@ -4,6 +4,7 @@
 #include <MarioKartWii/Race/Racedata.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <Extensions/SP/SaveStateManager.hpp>
 #include <IO/IO.hpp>
 #include <PulsarSystem.hpp>
 #include <Race/Players24/Players24.hpp>
@@ -228,7 +229,7 @@ static void CheckRaceEnd() {
     const RaceinfoPlayer* player = raceinfo->players[playerId];
     if((player->stateFlags & 0x2) == 0) return;
     isRaceRecorded = true;
-    if((player->stateFlags & 0x10) != 0 || rksysMgr->curLicenseId >= File::licenseCount) return;
+    if((player->stateFlags & 0x10) != 0 || rksysMgr->curLicenseId >= File::licenseCount || SP::IsRunUsed()) return;
 
     const RKSYS::LicenseMgr& license = rksysMgr->licenses[rksysMgr->curLicenseId];
     const PulsarId track = CupsConfig::sInstance->GetWinning();
