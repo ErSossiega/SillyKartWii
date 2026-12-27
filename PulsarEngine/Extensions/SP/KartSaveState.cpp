@@ -1,6 +1,7 @@
 #include <Extensions/SP/KartSaveState.hpp>
 #include <MarioKartWii/Kart/KartBody.hpp>
 #include <MarioKartWii/Kart/KartStatus.hpp>
+#include <Race/WallRide.hpp>
 #include <include/c_string.h>
 
 namespace Pulsar {
@@ -102,6 +103,7 @@ void KartSaveState::save(Kart::Player* kartPlayer, Kart::Physics* physics, Kart:
 }
 
 void KartSaveState::reload(Kart::Player* kartPlayer, Kart::Physics* physics, Kart::Movement* movement, Item::Player* itemPlayer, RaceinfoPlayer* riPlayer) {
+    Race::ResetWallRide(kartPlayer->GetPlayerIdx());
     physics->position = m_position;
     physics->speed0 = m_speed0;
     physics->speed1Adj = m_speed1Adj;

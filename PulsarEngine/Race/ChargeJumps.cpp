@@ -3,6 +3,7 @@
 #include <MarioKartWii/Kart/KartStatus.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <Race/ChargeJumps.hpp>
+#include <Race/WallRide.hpp>
 
 namespace Pulsar {
 namespace Race {
@@ -210,6 +211,7 @@ void UpdateManualDriftWithChargeJump(Kart::Movement& movement) {
         movement.UpdateManualDrift();
         return;
     }
+    if(IsWallRideActive(playerId)) return;
 
     Kart::Status& status = *movement.pointers->kartStatus;
     PlayerDriftState& state = playerDriftStates[playerId];
@@ -379,6 +381,7 @@ void UpdateChargeJumpDirection(Kart::Movement& movement) {
     PlayerDriftState& state = playerDriftStates[playerId];
     CancelChargeOnDamage(movement, status, playerId, state);
     UpdateChargeJumpLanding(movement, status, playerId, state);
+    if(UpdateWallRide(movement)) return;
     if(state.chargeOnly || state.chargeJump) {
         // Let the native direction smoothing follow steering instead of the hop/jump-pad lock.
         state.savedDirectionFlags = status.bitfield0 & DIRECTION_LOCK_MASK;
@@ -436,6 +439,18 @@ float GetChargeJumpBikeLean(const Kart::MovementBike& movement) {
 u8 GetChargeJumpChargeTier(u8 playerId) {
     if(playerId >= MAX_KART_PLAYERS || !playerDriftStates[playerId].chargeOnly) return 0;
     return playerDriftStates[playerId].turboTier;
+}
+
+bool IsChargeJumpAirborne(u8 playerId) {
+    return playerId < MAX_KART_PLAYERS && playerDriftStates[playerId].chargeJump
+        && playerDriftStates[playerId].chargeJumpAirborne;
+}
+
+void EndChargeJump(u8 playerId) {
+    if(playerId >= MAX_KART_PLAYERS) return;
+    playerDriftStates[playerId].chargeJump = false;
+    playerDriftStates[playerId].chargeJumpAirborne = false;
+    playerDriftStates[playerId].pendingBoostTier = 0;
 }
 
 u8 chargeJumpBoostTiers[24];
