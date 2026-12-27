@@ -850,6 +850,10 @@ Update__Q24Kart10StarAnmMgrFv = 0x8056b910
 #KartTrick
 TryStart__Q24Kart5TrickFRC4Vec3 = 0x80575d7c
 StartInner__Q24Kart5TrickFQ24Kart13TrickCategory = 0x8057616c
+End__Q24Kart5TrickFv = 0x805766b8
+
+#KartCollision
+UpdateCollisions__Q24Kart9CollisionFv = 0x80572c20
 
 #KartMovement
 ApplyLightning__Q24Kart8MovementFv = 0x80580438
@@ -857,6 +861,8 @@ ApplyLightningEffect__Q24Kart8MovementFiii = 0x80580778
 UpdateSlipstream__Q24Kart8MovementFv = 0x80586fa8
 UpdateDir__Q24Kart8MovementFv = 0x8057a140
 UpdateManualDrift__Q24Kart8MovementFv = 0x8057dc44
+UpdateRotation__Q24Kart8MovementFv = 0x8057c69c
+UpdateCannonRotation__Q24Kart8MovementFRC4Vec3f = 0x805855bc
 ReleaseMt__Q24Kart8MovementFii = 0x80582f9c
 
 #KartBoost
@@ -1854,6 +1860,11 @@ MakeDynamic__6EntityFv = 0x80786f6c
 #CourseMgr
 IsCollidingAddEntry__9CourseMgrFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x807907f8
 sInstance__11CourseMgr = 0x809c2F44
+
+#KCLManager
+sInstance__10KCLManager = 0x809c3c10
+infinitePos__10KCLManager = 0x809c3c04
+IsColliding__10KCLManagerFP13KCLControllerRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderff = 0x807c3cf0
 
 ##ITEM
 #ItemObjProperties
