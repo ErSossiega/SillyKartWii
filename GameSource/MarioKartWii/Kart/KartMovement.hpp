@@ -156,6 +156,7 @@ public:
     void DoRespawn(); //80584334
     void EnterCannon(); //8058498c
     void UpdateCannon(); //80584d58
+    void UpdateCannonRotation(const Vec3& direction, float rate);
     void ActivateBullet(u8 itemPoint); //805858ac
     void UpdateDiving(); //805869dc
     void UpdateSlipstream(); //80586fa8
