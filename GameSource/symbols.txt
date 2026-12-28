@@ -599,6 +599,7 @@ __vt__Q33EGG12ProcessMeter10CpuMonitor = 0x802a3d60
 #Quatf
 Set__Q23EGG5QuatfFffff = 0x80239dfc
 RotateVector__Q23EGG5QuatfFRCQ23EGG8Vector3fRQ23EGG8Vector3f = 0x8023a2d0
+MakeVectorRotation__Q23EGG5QuatfFRQ23EGG8Vector3fRQ23EGG8Vector3f = 0x8023a788
 
 #Vector3f
 Mult__Q23EGG5QuatfFRCQ23EGG5QuatfRCQ23EGG8Vector3fRQ23EGG5Quatf = 0x8023a540
@@ -862,7 +863,6 @@ UpdateSlipstream__Q24Kart8MovementFv = 0x80586fa8
 UpdateDir__Q24Kart8MovementFv = 0x8057a140
 UpdateManualDrift__Q24Kart8MovementFv = 0x8057dc44
 UpdateRotation__Q24Kart8MovementFv = 0x8057c69c
-UpdateCannonRotation__Q24Kart8MovementFRC4Vec3f = 0x805855bc
 ReleaseMt__Q24Kart8MovementFii = 0x80582f9c
 
 #KartBoost

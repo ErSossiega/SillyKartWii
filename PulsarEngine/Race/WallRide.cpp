@@ -1,3 +1,4 @@
+#include <MarioKartWii/3D/Camera/RaceCamera.hpp>
 #include <MarioKartWii/Input/ControllerHolder.hpp>
 #include <MarioKartWii/KCL/KCLManager.hpp>
 #include <MarioKartWii/Kart/KartCollision.hpp>
@@ -33,6 +34,8 @@ const float MAX_SLIDE_SPEED = 26.0f;
 const float SEAT_REACH = 230.0f;
 const float SEAT_TRAVEL = 8.0f;
 const float WHEEL_DROP_PER_FRAME = 5.0f;
+const float CAMERA_TILT = 0.7f;
+const float CAMERA_TILT_RATE = 0.12f;
 
 const u32 WALL_TYPES = KCL_BITFIELD_WALL | KCL_BITFIELD_WALL_3;
 const u32 BLOCKING_WALL_TYPES = WALL_TYPES | KCL_BITFIELD_PLAYER_ONLY_WALL;
@@ -64,7 +67,13 @@ struct WallRideState {
     Vec normal;
 };
 
+struct CameraTilt {
+    float x;
+    float z;
+};
+
 WallRideState wallRideStates[MAX_KART_PLAYERS];
+CameraTilt cameraTilts[MAX_KART_PLAYERS];
 const WallRideState* bodyState;
 bool hitCeiling;
 
@@ -215,11 +224,13 @@ bool IsAtWallTop(const Vec3& position, const Vec& normal) {
 void JumpOffWall(Kart::Movement& movement, Kart::Status& status, Kart::Physics& physics, WallRideState& state,
     const Vec3& away) {
     movement.Hop();
-    movement.hopVelY = movement.hopVelY * 2.35f + 7.0f;
+    const float lift = movement.hopVelY * 2.35f + 7.0f;
+    movement.hopVelY = 0.0f;
+    movement.hopGravity = 0.0f;
     SetVec(movement.hopUp, 0.0f, 1.0f, 0.0f);
     movement.hopDir = movement.dir;
     state.hopFrames = HOP_FRAMES;
-    SetVec(physics.speed0, away.x * 26.0f, movement.hopVelY, away.z * 26.0f);
+    SetVec(physics.speed0, away.x * 26.0f, lift, away.z * 26.0f);
 
     if(movement.trick->nextTimer <= 0) movement.trick->nextDirection = 1;
     status.bitfield1 |= TRICK_START_FLAG;
@@ -359,25 +370,54 @@ void UpdateBodyCollisions(Kart::Collision& collision) {
     if(state.rideFrames != 0) SeatWheels(*collision.pointers, physicsHolder.position, physics, state);
     if(hitCeiling) {
         state.landingFrames = 0;
-        if(movement.hopVelY > 0.0f) movement.hopVelY = 0.0f;
         if(physics.speed0.y > 0.0f) physics.speed0.y = 0.0f;
     }
 }
 kmCall(0x805971c8, UpdateBodyCollisions);
+
+void TurnTowards(Quat& rotation, const Vec3& axis, const Vec& target) {
+    Vec3 from, to;
+    rotation.RotateVector(axis, from);
+    to = from;
+    BlendTowards(to, target, 0.3f);
+    Quat turn;
+    turn.MakeVectorRotation(from, to);
+    const Quat old = rotation;
+    rotation.x = turn.w * old.x + turn.x * old.w + turn.y * old.z - turn.z * old.y;
+    rotation.y = turn.w * old.y + turn.y * old.w + turn.z * old.x - turn.x * old.z;
+    rotation.z = turn.w * old.z + turn.z * old.w + turn.x * old.y - turn.y * old.x;
+    rotation.w = turn.w * old.w - turn.x * old.x - turn.y * old.y - turn.z * old.z;
+}
 
 void UpdateRotationWithWallRide(Kart::Movement& movement) {
     if(!IsWallRideActive(movement.GetPlayerIdx())) {
         movement.UpdateRotation();
         return;
     }
-    movement.UpdateCannonRotation(movement.dir, 0.3f);
     Kart::Physics& physics = *movement.GetPhysicsHolder().physics;
+    TurnTowards(physics.mainRot, Vec3(0.0f, 0.0f, 1.0f), movement.dir);
+    TurnTowards(physics.mainRot, Vec3(0.0f, 1.0f, 0.0f), movement.smoothedUp);
     SetVec(*reinterpret_cast<Vec*>(&physics.speed1Adj.y), movement.up.x, movement.up.y, movement.up.z);
 }
 kmCall(0x8057993c, UpdateRotationWithWallRide);
 
+void UpdateCameraWithWallRide(RaceCamera& camera) {
+    if(camera.playerId < MAX_KART_PLAYERS) {
+        const WallRideState& state = wallRideStates[camera.playerId];
+        CameraTilt& tilt = cameraTilts[camera.playerId];
+        const float strength = state.rideFrames != 0 ? CAMERA_TILT : 0.0f;
+        tilt.x += (state.normal.x * strength - tilt.x) * CAMERA_TILT_RATE;
+        tilt.z += (state.normal.z * strength - tilt.z) * CAMERA_TILT_RATE;
+        SetVec(camera.targetDir, tilt.x, 1.0f, tilt.z);
+        camera.targetDir.Normalize();
+    }
+    camera.DoUpdateMatrix();
+}
+kmCall(0x805a2acc, UpdateCameraWithWallRide);
+
 void ResetAllWallRides() {
     memset(wallRideStates, 0, sizeof(wallRideStates));
+    memset(cameraTilts, 0, sizeof(cameraTilts));
 }
 RaceLoadHook resetWallRides(ResetAllWallRides);
 }//namespace
