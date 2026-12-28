@@ -25,15 +25,15 @@ const float CHARGE_STEERING_FACTOR = 0.5f;
 bool IsChargeJumpButtonPressed(u8 playerId, u16 buttonRaw) {
     const Raceinfo* raceinfo = Raceinfo::sInstance;
     if(!raceinfo || !raceinfo->players || playerId >= MAX_KART_PLAYERS) return false;
-    
+
     const RaceinfoPlayer* player = raceinfo->players[playerId];
     if(!player) return false;
-    
+
     const Input::RealControllerHolder* controllerHolder = player->realControllerHolder;
     if(!controllerHolder || !controllerHolder->curController) return false;
-    
+
     const ControllerType controllerType = controllerHolder->curController->GetType();
-    
+
     if(controllerType == GCN) {
         const bool isBButtonPressed = (buttonRaw & PAD::PAD_BUTTON_B) != 0;
         const bool isRButtonPressed = (buttonRaw & PAD::PAD_BUTTON_R) != 0;
@@ -49,7 +49,7 @@ bool IsChargeJumpButtonPressed(u8 playerId, u16 buttonRaw) {
         const bool isRButtonPressed = (buttonRaw & WPAD::WPAD_CL_TRIGGER_R) != 0;
         return isBButtonPressed && !isRButtonPressed;
     }
-    
+
     return false;
 }
 
@@ -223,7 +223,7 @@ void UpdateManualDriftWithChargeJump(Kart::Movement& movement) {
     const u32 steeringInput = status.bitfield0 & STEERING_INPUT_MASK;
     const bool driftInput = (status.bitfield0 & DRIFT_INPUT) != 0;
     const bool manualDriftMode = (status.bitfield4 & 0x10) == 0;
-    
+
     // Check for charge jump button press - get buttonRaw from controller holder
     const Raceinfo* raceinfo = Raceinfo::sInstance;
     bool chargeJumpInput = false;
@@ -234,7 +234,7 @@ void UpdateManualDriftWithChargeJump(Kart::Movement& movement) {
             chargeJumpInput = IsChargeJumpButtonPressed(playerId, buttonRaw);
         }
     }
-    
+
     // Start straight drift only with charge jump button (not drift button)
     const bool startStraightDrift = !wasDrifting && !state.pendingStraightDrift
         && steeringInput == 0 && chargeJumpInput && accelerating && groundedBefore
@@ -465,4 +465,4 @@ kmCall(0x80579300, UpdateChargeJumpTurn);
 kmBranch(0x805896bc, GetChargeJumpBikeLean);
 
 }//namespace Race
-}//namespace Pulsar
+}

@@ -8,9 +8,9 @@ namespace Pulsar {
 namespace Settings {
 
 u8 Params::radioCount[Params::pageCount] ={
-    5, 5, 3, 5, 2, 8, 5, 4, 1, 0
+    5, 5, 3, 5, 2, 8, 8, 4, 1, 0, 0, 0
 };
-u8 Params::scrollerCount[Params::pageCount] ={ 1, 2, 1, 0, 2, 1, 1, 0, 0, 1 };
+u8 Params::scrollerCount[Params::pageCount] ={ 1, 2, 1, 0, 2, 1, 1, 0, 0, 1, 0, 3 };
 
 u8 Params::buttonsPerPagePerRow[Params::pageCount][Params::maxRadioCount] =
 {
@@ -19,11 +19,13 @@ u8 Params::buttonsPerPagePerRow[Params::pageCount][Params::maxRadioCount] =
     { 2, 4, 2, 0, 0, 0, 0, 0 },
     { 3, 3, 2, 2, 2, 0, 0, 0 },
     { 2, 2, 0, 0, 0, 0, 0, 0 },
-    { 2, 2, 2, 2, 2, 4, 2, 2 },  // RACE2 page: removed Random Events radio button (was 2 at position 7)
-    { 2, 2, 2, 2, 2, 0, 0, 0 },
+    { 2, 2, 2, 2, 2, 4, 2, 0 },  // RACE2 page: removed Random Events radio button (was 2 at position 7)
+    { 2, 2, 2, 2, 2, 2, 2, 2 },  // MISC page: 8 radio buttons (added Wall Ride as 9th setting)
     { 2, 2, 2, 2, 0, 0, 0, 0 },
     { 2, 0, 0, 0, 0, 0, 0, 0 },
     { 3, 0, 0, 0, 0, 0, 0, 0 },
+    { 0, 0, 0, 0, 0, 0, 0, 0 },  // BUTTONREMAP page: no radio buttons (special page)
+    { 0, 0, 0, 0, 0, 0, 0, 0 },  // SOUND page: no radio buttons
 };
 
 u8 Params::optionsPerPagePerScroller[Params::pageCount][Params::maxScrollerCount] =
@@ -38,6 +40,8 @@ u8 Params::optionsPerPagePerScroller[Params::pageCount][Params::maxScrollerCount
     { 0, 0, 0, 0, 0, 0, 0, 0},
     { 0, 0, 0, 0, 0, 0, 0, 0},
     { 4, 0, 0, 0, 0, 0, 0, 0},
+    { 0, 0, 0, 0, 0, 0, 0, 0},  // BUTTONREMAP page: no scrollers (special page)
+    { 11, 11, 11, 0, 0, 0, 0, 0},  // SOUND page: 3 volume scrollers (0-10 = 11 options each)
 };
 
 }//namespace Settings
