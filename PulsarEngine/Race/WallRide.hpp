@@ -10,6 +10,7 @@ namespace Race {
 void ResetWallRide(u8 playerId);
 bool IsWallRideActive(u8 playerId);
 bool UpdateWallRide(Kart::Movement& movement);
+bool IsWallRideEnabled();
 
 }//namespace Race
 }//namespace Pulsar

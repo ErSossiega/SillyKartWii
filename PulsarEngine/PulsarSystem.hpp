@@ -48,6 +48,7 @@ enum Context {
     PULSAR_PLAYERS24, //24-player friend room VS mode, see Race/Players24/
     PULSAR_CONTEXT_COUNT,
     PULSAR_CHARGEJUMP,
+    PULSAR_WALLRIDE,
 };
 
 enum Context2 {
@@ -80,7 +81,7 @@ private:
     void InitInstances(const ConfigFile& conf, IOType type);
     void InitIO(IOType type) const;
     void InitCups(const ConfigFile& conf);
-    void InitSettings(const u16* totalTrophyCount) const;
+    void InitSettings(const u16* totalTrophyCount) const; // Anti-mod-mixing protection
 protected:
     //Virtual
     virtual void AfterInit() {};

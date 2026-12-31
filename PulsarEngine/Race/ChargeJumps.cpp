@@ -100,8 +100,8 @@ void BeginPlayerDrift(PlayerDriftState& state, bool isStraight) {
 u8 GetTurboTier(const Kart::Movement& movement) {
     const KartType type = movement.GetType();
     if(movement.driftState >= 4
-        || (type == INSIDE_BIKE && movement.smtCharge >= 350)
-        || (type != INSIDE_BIKE && type != OUTSIDE_BIKE && movement.smtCharge >= 550)) {
+        || (type == INSIDE_BIKE && movement.smtCharge >= 346)
+        || (type != INSIDE_BIKE && type != OUTSIDE_BIKE && movement.smtCharge >= 544)) {
         return 3;
     }
     if(movement.driftState >= 3) return 2;
@@ -120,7 +120,7 @@ void TrackUmtCharge(Kart::Movement& movement, PlayerDriftState& state) {
         return;
     }
 
-    const u16 umtChargeFrames = movement.GetType() == INSIDE_BIKE ? 90 : 125;
+    const u16 umtChargeFrames = movement.GetType() == INSIDE_BIKE ? 89 : 124;
     if(state.framesAtSmt < umtChargeFrames) ++state.framesAtSmt;
     if(state.framesAtSmt >= umtChargeFrames) state.turboTier = 3;
 }
@@ -160,8 +160,8 @@ void UpdateStraightCharge(Kart::Movement& movement, Kart::Status& status, Player
         movement.UpdateMTCharge();
         if(isBike && movement.driftState >= 2) {
             // Bikes lack the kart's neutral-stick SMT charge counter.
-            const s16 smtThreshold = type == INSIDE_BIKE ? 170 : 300;
-            const s16 umtThreshold = type == INSIDE_BIKE ? 350 : 550;
+            const s16 smtThreshold = type == INSIDE_BIKE ? 168 : 297;
+            const s16 umtThreshold = type == INSIDE_BIKE ? 346 : 544;
             if(movement.smtCharge < umtThreshold) movement.smtCharge += 2;
             if(movement.smtCharge >= umtThreshold) movement.driftState = 4;
             else if(movement.smtCharge >= smtThreshold) movement.driftState = 3;

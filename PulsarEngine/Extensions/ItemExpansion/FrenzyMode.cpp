@@ -12,21 +12,8 @@
 
 extern u8 REGION;
 
-extern "C" {
-    void DCFlushRange(void* addr, u32 size);
-    void ICInvalidateRange(void* addr, u32 size);
-}
-
 namespace Pulsar {
 namespace Race {
-
-static void EnableTricksAnywhere();
-static void DisableTricksAnywhere();
-
-static u32 originalTrickCheck1 = 0;
-static u32 originalTrickCheck2 = 0;
-static u32 originalTrickJump = 0;
-static bool tricksPatched = false;
 
 FrenzyManager* FrenzyManager::sInstance = nullptr;
 
@@ -201,8 +188,6 @@ void FrenzyManager::StartFrenzy(u8 playerId, ItemId item) {
             movement.starTimer = 540;
         }
     }
-    
-    EnableTricksAnywhere();
 }
 
 void FrenzyManager::GiveFrenzyItem(u8 playerId, Item::Player* itemPlayer) {
@@ -272,122 +257,46 @@ static bool lastRouletteStates[24] = {false, false, false, false,
                                       false, false, false, false,
                                       false, false, false, false};
 
-static void EnableTricksAnywhere() {
-    if (!tricksPatched) {
-        u32 addr1, addr2, addrJump;
-        
-        if(REGION == 'P') {
-            addr1 = 0x80575BC8;
-            addr2 = 0x80575BAC;
-            addrJump = 0x80575E78;
-        } else if(REGION == 'E') {
-            addr1 = 0x8056F364;
-            addr2 = 0x8056F348;
-            addrJump = 0x8056F614;
-        } else if(REGION == 'J') {
-            addr1 = 0x80575548;
-            addr2 = 0x8057552C;
-            addrJump = 0x805757F8;
-        } else if(REGION == 'K') {
-            addr1 = 0x80563C20;
-            addr2 = 0x80563C04;
-            addrJump = 0x80563ED0;
-        } else {
-            return;
-        }
-        
-        originalTrickCheck1 = *(u32*)addr1;
-        originalTrickCheck2 = *(u32*)addr2;
-        originalTrickJump = *(u32*)addrJump;
-        
-        *(u32*)addr1 = 0x2C00FFFF;
-        *(u32*)addr2 = 0x280500FF;
-        
-        *(u32*)addrJump = 0x54000000;
-        
-        DCFlushRange((void*)addr1, 4);
-        DCFlushRange((void*)addr2, 4);
-        DCFlushRange((void*)addrJump, 4);
-        ICInvalidateRange((void*)addr1, 4);
-        ICInvalidateRange((void*)addr2, 4);
-        ICInvalidateRange((void*)addrJump, 4);
-        
-        tricksPatched = true;
-    }
-}
-
-static void DisableTricksAnywhere() {
-    if (tricksPatched) {
-        u32 addr1, addr2, addrJump;
-        
-        if(REGION == 'P') {
-            addr1 = 0x80575BC8;
-            addr2 = 0x80575BAC;
-            addrJump = 0x80575E78;
-        } else if(REGION == 'E') {
-            addr1 = 0x8056F364;
-            addr2 = 0x8056F348;
-            addrJump = 0x8056F614;
-        } else if(REGION == 'J') {
-            addr1 = 0x80575548;
-            addr2 = 0x8057552C;
-            addrJump = 0x805757F8;
-        } else if(REGION == 'K') {
-            addr1 = 0x80563C20;
-            addr2 = 0x80563C04;
-            addrJump = 0x80563ED0;
-        } else {
-            return;
-        }
-        
-        *(u32*)addr1 = originalTrickCheck1;
-        *(u32*)addr2 = originalTrickCheck2;
-        *(u32*)addrJump = originalTrickJump;
-        
-        DCFlushRange((void*)addr1, 4);
-        DCFlushRange((void*)addr2, 4);
-        DCFlushRange((void*)addrJump, 4);
-        ICInvalidateRange((void*)addr1, 4);
-        ICInvalidateRange((void*)addr2, 4);
-        ICInvalidateRange((void*)addrJump, 4);
-        
-        tricksPatched = false;
-    }
-}
-
 static void FrenzyFrameUpdate() {
     Item::Manager* mgr = Item::Manager::sInstance;
     Kart::Manager* kartMgr = Kart::Manager::sInstance;
-    if (!mgr || !mgr->players || !kartMgr || !FrenzyManager::sInstance) return;
+    const Racedata* racedata = Racedata::sInstance;
+    FrenzyManager* frenzyMgr = FrenzyManager::sInstance;
+    if (!mgr || !mgr->players || !kartMgr || !frenzyMgr || !racedata) return;
     
-    for (u8 i = 0; i < 24; i++) {
+    // Fix: only loop through actual players in the race, not always 24
+    u8 playerCount = racedata->racesScenario.playerCount;
+    
+    for (u8 i = 0; i < playerCount; i++) {
         Item::Player* itemPlayer = &mgr->players[i];
         if (!itemPlayer) continue;
         
         Kart::Link* kartLink = kartMgr->players[i];
         
-        FrenzyManager::sInstance->UpdatePlayer(i, itemPlayer, kartLink);
+        frenzyMgr->UpdatePlayer(i, itemPlayer, kartLink);
+        
+        // Per-player trick-anywhere: set boostRampEnabled on each player's Trick object
+        if (kartLink && frenzyMgr->IsFrenzyActive(i)) {
+            Kart::Trick& trick = kartLink->GetTrick();
+            trick.boostRampEnabled = true;
+        }
         
         bool isSpinning = itemPlayer->roulette.isTheRouletteSpinning;
         if (isSpinning && !lastRouletteStates[i]) {
-            FrenzyManager::sInstance->OnItemBoxHit(i);
+            frenzyMgr->OnItemBoxHit(i);
         }
         lastRouletteStates[i] = isSpinning;
         
         ItemId inventoryItem = itemPlayer->inventory.currentItemId;
         
         if (inventoryItem != ITEM_NONE && inventoryItem != lastPlayerItems[i]) {
-            FrenzyManager::sInstance->OnItemDecided(i, inventoryItem);
+            frenzyMgr->OnItemDecided(i, inventoryItem);
             lastPlayerItems[i] = inventoryItem;
         }
         
         if (inventoryItem == ITEM_NONE) {
             lastPlayerItems[i] = ITEM_NONE;
         }
-    }
-    
-    if (FrenzyManager::sInstance->GetActiveFrenzyCount() == 0 && tricksPatched) {
-        DisableTricksAnywhere();
     }
 }
 

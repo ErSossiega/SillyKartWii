@@ -4,6 +4,9 @@
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <UI/UI.hpp>
 
+// Forward declaration
+namespace Pulsar { namespace Network { extern void UpdateRegion(); } }
+
 extern u8 U8_WWS_CHECK;
 
 namespace Pulsar {
@@ -139,6 +142,7 @@ void ExpWFCModeSel::OnModeButtonClick(PushButton& modeButton, u32 hudSlotId) {
         modeButton.buttonId = 1;
     }
     System::sInstance->netMgr.ownStatusData = isOTT;
+    Network::UpdateRegion();  // Update region when mode button is clicked
     WFCModeSelect::OnModeButtonClick(modeButton, hudSlotId);
     modeButton.buttonId = prevId;
 }

@@ -201,5 +201,14 @@ void DoubleItemsSetting() {
 }
 static PageLoadHook DOUBLEITEMS(DoubleItemsSetting);
 
+// Wall Ride Setting
+// Note: WallRide.cpp checks the setting directly via IsWallRideEnabled()
+// This hook is here for consistency and potential future use
+void WallRideSetting() {
+    // Wall Ride checks setting directly in WallRide.cpp
+    // No global variable needed - feature checks IsWallRideEnabled() every frame
+}
+static PageLoadHook WALLRIDE(WallRideSetting);
+
 }
 }

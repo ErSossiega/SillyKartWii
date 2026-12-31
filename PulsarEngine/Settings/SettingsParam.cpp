@@ -8,7 +8,7 @@ namespace Pulsar {
 namespace Settings {
 
 u8 Params::radioCount[Params::pageCount] ={
-    5, 5, 3, 5, 2, 8, 8, 4, 1, 0, 0, 0
+    5, 5, 3, 5, 2, 7, 8, 4, 1, 0, 0, 0
 };
 u8 Params::scrollerCount[Params::pageCount] ={ 1, 2, 1, 0, 2, 1, 1, 0, 0, 1, 0, 3 };
 

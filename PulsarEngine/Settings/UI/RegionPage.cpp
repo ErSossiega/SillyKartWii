@@ -179,8 +179,9 @@ void RegionPage::Preview() {
     Region::GetPreview(previewCountry, previewSubregion, longitude, latitude);
     // SKWii's SetPosition uses a single angle position, not separate lat/long
     // We use longitude as the primary position
-    float position = static_cast<s16>(longitude) * (360.0f / 65536.0f);
-    globe->SetPosition(1, position);
+    float longitudePos = static_cast<s16>(longitude) * (360.0f / 65536.0f);
+    float latitudePos = static_cast<s16>(latitude) * (360.0f / 65536.0f);
+    globe->SetPosition(latitudePos, longitudePos);
     miiDisplayed = false;
     UpdateMiiNameAndFlag();
 }
@@ -188,6 +189,7 @@ void RegionPage::Preview() {
 void RegionPage::UpdateMiiNameAndFlag() {
     // miiName is never loaded (no Mii name/flag layout in SKWii): its layout is null and any
     // pane access crashes in BaseLayout::GetPaneByName, so leave it untouched until one exists
+    // TODO: When layout is added, remove this early return and enable flag/name display
     return;
 
     SectionMgr *sectionMgr = SectionMgr::sInstance;

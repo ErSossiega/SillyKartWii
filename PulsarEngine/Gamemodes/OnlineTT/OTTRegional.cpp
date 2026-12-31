@@ -10,6 +10,9 @@
 namespace Pulsar {
 namespace Network {
 
+// Forward declaration of UpdateRegion from Region.cpp
+extern void UpdateRegion();
+
 static const ut::Color colors[5] = { 0xffff00ff, 0x00ff00ff, 0xffa000ff, 0x00ffffff, 0x00a0ffff };
 
 ut::Color GetFriendColor(u32 friendIdx) {
@@ -64,11 +67,12 @@ kmCall(0x8065a1d4, ReceiveMode);
 
 RKNet::SearchType SetModeOnJoin(const RKNet::Controller& controller, u32 friendIdx) {
     RKNet::SearchType type = controller.GetFriendSearchType(friendIdx);
-    if(RKNet::SEARCH_TYPE_VS_REGIONAL) {
+    if(type == RKNet::SEARCH_TYPE_VS_REGIONAL) {
         bool isOTT = false;
         Mgr& netMgr = System::sInstance->netMgr;
         if(netMgr.statusDatas[friendIdx] == true) isOTT = true;
         netMgr.ownStatusData = isOTT;
+        UpdateRegion();  // Update region when joining a friend
     }
     return type;
 }
