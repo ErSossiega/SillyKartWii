@@ -291,7 +291,7 @@ void ExpSection::SetNextPage(u32 id, u32 animDirection) {
 kmCall(0x8062314c, ExpSection::SetNextPage);
 
 //Various Util funcs
-void SetText(LayoutUIControl& control, const char* text, wchar_t mark) {
+void SetText(LayoutUIControl& control, const char* text, wchar_t mark, const char* paneName) {
     static wchar_t wide[0x40];
     u32 length = 0;
     if(mark != L'\0') {
@@ -302,7 +302,8 @@ void SetText(LayoutUIControl& control, const char* text, wchar_t mark) {
     wide[length] = L'\0';
     Text::Info info;
     info.strings[0] = wide;
-    control.SetMessage(BMG_TEXT, &info);
+    if(paneName == nullptr) control.SetMessage(BMG_TEXT, &info);
+    else control.SetTextBoxMessage(paneName, BMG_TEXT, &info);
 }
 
 void ChangeImage(LayoutUIControl& control, const char* paneName, const char* tplName) {

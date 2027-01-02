@@ -150,7 +150,7 @@ CharacterId MenuBRRESCharacter(CharacterId character) {
 
 bool HasSkin(CharacterId character, u8 table) {
     if (IsFolderSkin(character, table)) return IOOverrides::AreLooseArchiveOverridesEnabledForDebug();
-    return table == TABLE_DEFAULT || CustomDriverFileExists(character, table);
+    return table == TABLE_DEFAULT || (GetPackCharacter(character, table) != nullptr && CustomDriverFileExists(character, table));
 }
 
 u8 NormalizeTable(CharacterId character, u8 table) {
@@ -161,32 +161,9 @@ u8 SharedTable(CharacterId character, u8 table) {
     return IsFolderSkin(character, table) ? TABLE_DEFAULT : NormalizeTable(character, table);
 }
 
-u32 SkinBmgId(u32 start, CharacterId character, u8 table) {
-    if (!IsCharacter(character) || table > CUSTOM_TABLE_LIMIT) return 0;
-    if (table == TABLE_DEFAULT) {
-        // Vanilla skins can still use an author line: (character << 16) | 0x7a00
-        if (start != CUSTOM_CHARACTER_AUTHOR_BMG_START) return 0;
-        return (static_cast<u32>(character) << 16) | start;
-    }
-    if (!HasSkin(character, table) || IsFolderSkin(character, table)) return 0;
-    return (static_cast<u32>(character) << 16) | start | table;
-}
-
-// Custom BMG ids encode the character in the high half and table in the low half.
-u32 SkinNameBmgId(CharacterId character, u8 table) {
-    return SkinBmgId(CUSTOM_CHARACTER_NAME_BMG_START, character, table);
-}
-
 u32 SkinAuthorBmgId(CharacterId character, u8 table) {
-    return SkinBmgId(CUSTOM_CHARACTER_AUTHOR_BMG_START, character, table);
-}
-
-u32 DefaultNameBmgIdForSkinBmgId(u32 bmgId) {
-    CharacterId character = static_cast<CharacterId>(bmgId >> 16);
-    if (!IsCharacter(character) || IsMiiCharacter(character)) return 0;
-    const CharacterId displayCharacter = StateCharacter(character);
-    if (IsCharacter(displayCharacter) && !IsMiiCharacter(displayCharacter)) character = displayCharacter;
-    return GetCharacterBMGId(character, false);
+    if (!IsCharacter(character) || table != TABLE_DEFAULT) return 0;
+    return (static_cast<u32>(character) << 16) | CUSTOM_CHARACTER_AUTHOR_BMG_START;
 }
 
 BmgTextState GetBmgTextState(const BMGHolder &holder, u32 bmgId) {
@@ -208,21 +185,6 @@ BmgTextState GetCustomCharacterBmgTextState(const LayoutUIControl &control, u32 
     BmgTextState state = GetBmgTextState(control.curFileBmgs, bmgId);
     if (state != BMG_TEXT_MISSING) return state;
     return GetBmgTextState(control.commonBmgs, bmgId);
-}
-
-// Missing custom name text falls back to the vanilla character name.
-u32 ResolveCustomCharacterNameBmgId(const LayoutUIControl &control, u32 bmgId) {
-    if (GetCustomCharacterBmgTextState(control, bmgId) == BMG_TEXT_NONBLANK) return bmgId;
-    const u32 defaultBmgId = DefaultNameBmgIdForSkinBmgId(bmgId);
-    return defaultBmgId != 0 ? defaultBmgId : bmgId;
-}
-
-void SetCustomCharacterNameMessage(LayoutUIControl &control, const char *paneName, u32 bmgId) {
-    control.SetTextBoxMessage(paneName, ResolveCustomCharacterNameBmgId(control, bmgId), nullptr);
-}
-
-void SetCustomCharacterNameMessage(LayoutUIControl &control, u32 bmgId) {
-    control.SetMessage(ResolveCustomCharacterNameBmgId(control, bmgId), nullptr);
 }
 
 bool SetCustomCharacterAuthorMessage(LayoutUIControl &control, u32 bmgId) {

@@ -128,34 +128,17 @@ void CacheHoveredFromSection() {
     for (u8 hud = 0; hud < count; ++hud) hoveredCharacters[hud] = mgr->sectionParams->characters[hud];
 }
 
-u32 PreviewAuthorBmgId(u8 hud) {
-    if (hud >= LOCAL_PLAYER_COUNT) return 0;
-    const CharacterId character = PreviewCharacter(hud);
-    return SkinAuthorBmgId(character, SelectedTable(character));
-}
-
-u32 PreviewNameBmgId(u8 hud) {
-    if (hud >= LOCAL_PLAYER_COUNT) return 0;
-    const CharacterId character = PreviewCharacter(hud);
-    return SkinNameBmgId(character, SelectedTable(character));
-}
-
 bool IsOnlineRaceMode(GameMode mode) {
     return mode >= MODE_PRIVATE_VS && mode <= MODE_PRIVATE_BATTLE;
 }
 
-u32 RaceNameBmgId(u8 playerId) {
-    const Racedata *racedata = Racedata::sInstance;
-    if (racedata == nullptr || playerId >= racedata->racesScenario.playerCount || playerId >= ONLINE_PLAYER_COUNT) return 0;
-    const CharacterId character = racedata->racesScenario.players[playerId].characterId;
-    if (IsMiiCharacter(character)) return 0;
-    return SkinNameBmgId(character, RaceSkinTable(playerId, character));
-}
-
 bool SetRaceNameTextIfCustom(LayoutUIControl &control, const char *paneName, u8 playerId) {
-    const u32 bmgId = RaceNameBmgId(playerId);
-    if (bmgId == 0) return false;
-    SetCustomCharacterNameMessage(control, paneName, bmgId);
+    const Racedata *racedata = Racedata::sInstance;
+    if (racedata == nullptr || playerId >= racedata->racesScenario.playerCount || playerId >= ONLINE_PLAYER_COUNT) return false;
+    const CharacterId character = racedata->racesScenario.players[playerId].characterId;
+    const PackCharacter *packCharacter = GetPackCharacter(character, RaceSkinTable(playerId, character));
+    if (packCharacter == nullptr) return false;
+    UI::SetText(control, packCharacter->name, L'\0', paneName);
     return true;
 }
 
@@ -250,21 +233,19 @@ void UpdateCharacterSelectNameText(Pages::CharacterSelect *page, u8 hud) {
     if (character >= 0 && character < MENU_DRIVER_MODEL_COUNT) {
         UpdateButtonIcon(*page->ctrlMenuCharSelect.GetButtonDriver(character), character, table);
     }
-    const char *folderName = GetFolderSkinName(character, table);
-    const u32 bmgId = folderName != nullptr ? reinterpret_cast<u32>(folderName) : PreviewNameBmgId(hud);
-    if (characterNameTextControl[hud] == &name && characterNameTextValue[hud] == bmgId) return;
-    if (folderName != nullptr) {
-        UI::SetText(name, folderName);
-        characterNameTextOverridden[hud] = true;
-    } else if (bmgId != 0) {
-        SetCustomCharacterNameMessage(name, bmgId);
+    const PackCharacter *packCharacter = GetPackCharacter(character, table);
+    const char *skinName = packCharacter != nullptr ? packCharacter->name : GetFolderSkinName(character, table);
+    const u32 textValue = reinterpret_cast<u32>(skinName);
+    if (characterNameTextControl[hud] == &name && characterNameTextValue[hud] == textValue) return;
+    if (skinName != nullptr) {
+        UI::SetText(name, skinName);
         characterNameTextOverridden[hud] = true;
     } else if (characterNameTextOverridden[hud]) {
         RestoreCharacterSelectNameText(name, PreviewCharacter(hud));
         characterNameTextOverridden[hud] = false;
     }
     characterNameTextControl[hud] = &name;
-    characterNameTextValue[hud] = bmgId;
+    characterNameTextValue[hud] = textValue;
 }
 
 CharaName *GetAuthorNameControl(u8 hud) {
@@ -296,13 +277,18 @@ void UpdateCharacterSelectAuthorText(Pages::CharacterSelect *page, u8 hud) {
         }
         return;
     }
-    const u32 bmgId = PreviewAuthorBmgId(hud);
+    const CharacterId character = PreviewCharacter(hud);
+    const u8 table = SelectedTable(character);
+    const PackCharacter *packCharacter = GetPackCharacter(character, table);
+    const u32 bmgId = packCharacter != nullptr ? reinterpret_cast<u32>(packCharacter->author) : SkinAuthorBmgId(character, table);
     if (authorTextControl == authorControl && authorTextValue == bmgId) return;
-    if (bmgId != 0 && SetCustomCharacterAuthorMessage(*authorControl, bmgId)) {
+    if (packCharacter != nullptr) {
+        UI::SetText(*authorControl, packCharacter->author);
+        authorControl->isHidden = false;
+    } else if (bmgId != 0 && SetCustomCharacterAuthorMessage(*authorControl, bmgId)) {
         authorControl->isHidden = false;
     } else {
-        const CharacterId character = PreviewCharacter(hud);
-        authorControl->isHidden = IsFolderSkin(character, SelectedTable(character)) || !SetDemoAuthorMessage(*authorControl);
+        authorControl->isHidden = IsFolderSkin(character, table) || !SetDemoAuthorMessage(*authorControl);
     }
     authorTextControl = authorControl;
     authorTextValue = bmgId;
