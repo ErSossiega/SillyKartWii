@@ -28,7 +28,7 @@ class Heap;
 namespace Pulsar {
 namespace IOOverrides {
 
-enum { OVERRIDE_MAX_PATH = 256, OVERRIDE_MAX_NAME = 64 };
+enum { OVERRIDE_MAX_PATH = 256, OVERRIDE_MAX_NAME = 64, MAX_DECODED_SIZE = 0x04000000 };
 
 bool IsModsPath(const char* path);
 
