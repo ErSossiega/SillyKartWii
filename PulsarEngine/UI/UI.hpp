@@ -9,6 +9,7 @@ namespace UI {
 
 void ChangeImage(LayoutUIControl& control, const char* paneName, const char* tplName);
 const wchar_t* GetCustomMsg(s32 bmgId);
+void SetText(LayoutUIControl& control, const char* text, wchar_t mark = L'\0', const char* paneName = nullptr);
 void UnbindRLMC(lyt::Material* mat);
 void ResetMatColor(lyt::Pane* pane, u32 color);
 /*Expanded pages: (do not necessitate a PulPageId)
@@ -37,9 +38,10 @@ enum PulPageId {
     PULPAGE_SETTINGSPAGESELECT,
     PULPAGE_BUTTONREMAP,
     PULPAGE_REGION,
+    PULPAGE_MYSTUFF,
 
 
-    PULPAGE_MAX = PULPAGE_REGION - PULPAGE_INITIAL + 1
+    PULPAGE_MAX = PULPAGE_MYSTUFF - PULPAGE_INITIAL + 1
 };
 
 class ExpSection : public Section { //u32 id -> either a standard pageId but can also be a PulPageId
@@ -227,7 +229,6 @@ enum BMG {
     BMG_AUTHORS = 0x30000,
 
     // Custom Characters
-    BMG_CUSTOM_CHARACTER_NAME_START = 0x6a00,
     BMG_CUSTOM_CHARACTER_AUTHOR_START = 0x7a00,
 
     // Character names for Settings UI (matching vanilla BMGs)

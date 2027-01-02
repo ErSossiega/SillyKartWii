@@ -1,4 +1,5 @@
 #include <CustomCharacters/CustomCharacters.hpp>
+#include <IO/LooseArchiveOverrides.hpp>
 #include <core/egg/mem/Allocator.hpp>
 #include <core/nw4r/lyt/TexMap.hpp>
 #include <core/rvl/tpl.hpp>
@@ -81,7 +82,7 @@ bool LoadRawBRRESIntoHeap(void *holder, EGG::Heap *heap, const char *path, u32 f
     u32 loadedSize = 0;
     void *file = LoadFileToMainRAM(path, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, &loadedSize);
     if (file == nullptr || loadedSize == 0) return false;
-    if ((reinterpret_cast<u32>(file) & 0x1f) != 0) {
+    if ((reinterpret_cast<u32>(file) & 0x1f) != 0 || *static_cast<const u32 *>(file) != 'bres') {
         heap->free(file);
         return false;
     }
@@ -207,7 +208,6 @@ EGG::Heap *MinimapTPLHeap(GameScene &scene, u32 fileSize) {
 
 // Loose minimap icons are optional TPL files matched to the selected skin table.
 TPLPalettePtr LoadLooseMinimapTPL(CharacterId character, u8 table) {
-    static const u32 TPL_VERSION_NUMBER = 0x0020af30;
     if (table == TABLE_DEFAULT || table >= TABLE_COUNT || !IsCharacter(character)) return nullptr;
     RawTPL &cache = looseMinimapTPL[table][character];
     if (cache.failed) return nullptr;
@@ -234,7 +234,7 @@ TPLPalettePtr LoadLooseMinimapTPL(CharacterId character, u8 table) {
     }
     u32 loadedSize = 0;
     TPLPalettePtr palette = static_cast<TPLPalettePtr>(LoadFileToMainRAM(path, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, &loadedSize));
-    if (palette == nullptr || loadedSize == 0 || palette->versionNumber != TPL_VERSION_NUMBER) {
+    if (palette == nullptr || loadedSize == 0 || !IsValidIcon(palette, loadedSize)) {
         cache.failed = true;
         return nullptr;
     }
@@ -288,6 +288,20 @@ ArchivesHolder *LoadBackupKartArchiveHook(ArchiveMgr *archiveMgr, u8 playerId, K
     return holder;
 }
 kmCall(0x80554198, LoadBackupKartArchiveHook);
+
+s32 PrintKartPath(char *path, u32 size, const char *format, const char *vehicle, const char *team, const char *code, const char *mode) {
+    const s32 length = snprintf(path, size, format, vehicle, team, code, mode);
+    const u32 offset = reinterpret_cast<u32>(code) - reinterpret_cast<u32>(customPostfixes);
+    if (offset >= sizeof(customPostfixes)) return length;
+    char fullPath[0x60];
+    snprintf(fullPath, sizeof(fullPath), "/%s.szs", path);
+    u32 fileSize = 0;
+    if (DiscFileSize(fullPath, fileSize)) return length;
+    const CharacterId character = static_cast<CharacterId>(offset / sizeof(customPostfixes[0]));
+    return snprintf(path, size, format, vehicle, team, GetDefaultCharacterPostfix(character), mode);
+}
+kmCall(0x80540ef4, PrintKartPath);
+kmCall(0x80541048, PrintKartPath);
 
 kmRuntimeUse(0x8056be20);
 void SetModelColorsIfReady(void *starAnm, void *drawMdl) {
@@ -700,6 +714,7 @@ bool ReloadMenuDriverModel(MenuDriverModelMgr &driverMgr, CharacterId character)
     ToadetteHair *newHair = nullptr;
     EGG::ExpHeap *newHeap = nullptr;
     if (!LoadReloadedMenuDriverModel(*scene, *scnMgr, character, newModel, newHair, newHeap)) {
+        DisableFolderMenuModel(character, SelectedTable(character));
         if (!LoadDefaultReloadedMenuDriverModel(*scene, *scnMgr, character, newModel, newHair, newHeap)) {
             return false;
         }
@@ -827,6 +842,35 @@ void ApplyVoteRandomMessageBoxKartState() {
     }
     voteRandomMessageBoxKartStateApplied = true;
 }
+
+bool LoadFolderAwardModel(nw4r::g3d::ResFile &file, const char *name, CharacterId character) {
+    char path[IOOverrides::OVERRIDE_MAX_PATH];
+    u32 fileSize = 0;
+    if (!GetFolderFile(character, SelectedTable(character), name, true, path, sizeof(path)) || !DiscFileSize(path, fileSize)) return false;
+    EGG::Heap *heap = ScnMgr::sInstance[0]->curHeap;
+    if (heap->getAllocatableSize(0x20) < fileSize) return false;
+    void *brres = LoadFileToMainRAM(path, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, nullptr);
+    if (brres == nullptr || *static_cast<const u32 *>(brres) != 'bres') return false;
+    file.data = static_cast<nw4r::g3d::ResFileData *>(brres);
+    BindRawBRRES(file, path);
+    return ModelDirector::MdlExists("model", file);
+}
+
+void BindAwardModel(nw4r::g3d::ResFile &file, ArchiveSource source, const char *name) {
+    register const CharacterId *character;
+    register const Mii *mii;
+    asm(mr character, r23;);
+    asm(mr mii, r17;);
+    const RacedataScenario &scenario = Racedata::sInstance->awardScenario;
+    for (u32 i = 0; i < ONLINE_PLAYER_COUNT; ++i) {
+        const RacedataPlayer &player = scenario.players[i];
+        if (player.playerType == PLAYER_NONE || player.characterId != *character || (mii != nullptr && mii != &player.mii)) continue;
+        if (player.playerType == PLAYER_REAL_LOCAL && LoadFolderAwardModel(file, name, player.characterId)) return;
+        break;
+    }
+    ModelDirector::BindBRRES(file, source, name);
+}
+kmCall(0x80789728, BindAwardModel);
 
 // Award models use separate animations and must always load from the vanilla BRRES.
 const char *GetAwardDriverBRRESName(CharacterId character) {

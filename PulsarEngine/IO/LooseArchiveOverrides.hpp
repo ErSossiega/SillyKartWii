@@ -28,13 +28,15 @@ class Heap;
 namespace Pulsar {
 namespace IOOverrides {
 
-enum { OVERRIDE_MAX_PATH = 256, OVERRIDE_MAX_NAME = 64 };
+enum { OVERRIDE_MAX_PATH = 256, OVERRIDE_MAX_NAME = 64, MAX_DECODED_SIZE = 0x04000000 };
 
 bool IsModsPath(const char* path);
 
 const char* ResolveWholeFileOverride(const char* path, char* resolvedPath, u32 resolvedSize, bool* outRedirected);
 
 bool ShouldApplyLooseOverrides(const char* path, char* archiveBaseLower, u32 archiveBaseLowerSize);
+
+bool HasStructuralLooseOverrides(const char* archiveBaseLower);
 
 bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& archiveSize, EGG::Heap* sourceHeap,
                          EGG::Heap*& archiveHeap, u32* outAppliedOverrides, u32* outPatchedNodes,

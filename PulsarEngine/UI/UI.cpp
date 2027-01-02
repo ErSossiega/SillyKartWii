@@ -23,6 +23,7 @@
 #include <Settings/UI/RegionPage.hpp>
 #include <UI/ButtonRemap/ButtonRemapPage.hpp>
 #include <UI/RoomKick/RoomKickPage.hpp>
+#include <UI/MyStuff/MyStuffPage.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 
 namespace Pulsar {
@@ -111,12 +112,13 @@ void ExpSection::CreatePulPages() {
         case SECTION_SINGLE_P_CHAN_RACE_GHOST:   //0x4e
         case SECTION_SINGLE_P_LIST_RACE_GHOST:   //0x50
         case SECTION_LOCAL_MULTIPLAYER:          //0x54
+        case SECTION_OPTIONS:                    //0x8c
+            this->CreateAndInitPage(*this, MyStuffPage::id);
         case SECTION_P1_WIFI:                    //0x55
         case SECTION_P1_WIFI_FROM_FROOM_RACE:    //0x56
         case SECTION_P1_WIFI_FROM_FIND_FRIEND:   //0x57
         case SECTION_P2_WIFI:                    //0x5b
         case SECTION_P2_WIFI_FROM_FROOM_RACE:    //0x5c
-        case SECTION_OPTIONS:                    //0x8c
             this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, ButtonRemapPage::id);
@@ -223,6 +225,9 @@ void ExpSection::CreateAndInitPage(ExpSection& self, u32 id) {
         case RegionPage::id:
             page = new RegionPage;
             break;
+        case MyStuffPage::id:
+            page = new MyStuffPage;
+            break;
         case RoomKickPage::id:
             page = new RoomKickPage;
             break;
@@ -286,6 +291,21 @@ void ExpSection::SetNextPage(u32 id, u32 animDirection) {
 kmCall(0x8062314c, ExpSection::SetNextPage);
 
 //Various Util funcs
+void SetText(LayoutUIControl& control, const char* text, wchar_t mark, const char* paneName) {
+    static wchar_t wide[0x40];
+    u32 length = 0;
+    if(mark != L'\0') {
+        wide[length++] = mark;
+        wide[length++] = L' ';
+    }
+    for(; *text != '\0' && length < sizeof(wide) / sizeof(wide[0]) - 1; ++text) wide[length++] = static_cast<u8>(*text);
+    wide[length] = L'\0';
+    Text::Info info;
+    info.strings[0] = wide;
+    if(paneName == nullptr) control.SetMessage(BMG_TEXT, &info);
+    else control.SetTextBoxMessage(paneName, BMG_TEXT, &info);
+}
+
 void ChangeImage(LayoutUIControl& control, const char* paneName, const char* tplName) {
     TPLPalettePtr tplRes = static_cast<TPLPalettePtr>(control.layout.resources->multiArcResourceAccessor.GetResource(lyt::res::RESOURCETYPE_TEXTURE, tplName));
     if(tplRes != nullptr) control.layout.GetPaneByName(paneName)->GetMaterial()->GetTexMapAry()->ReplaceImage(tplRes);

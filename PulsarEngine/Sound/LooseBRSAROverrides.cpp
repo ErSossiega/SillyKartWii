@@ -16,6 +16,7 @@
 #include <CustomCharacters/CustomCharacters.hpp>
 #include <PulsarSystem.hpp>
 #include <IO/LooseArchiveOverrides.hpp>
+#include <Sound/MiscSound.hpp>
 #include <core/RK/RKSystem.hpp>
 #include <core/nw4r/snd.hpp>
 #include <core/rvl/OS/OSCache.hpp>
@@ -1038,6 +1039,8 @@ kmBranch(0x800a1560, GetFileAddressWithLooseBRSAROverride);
 kmBranch(0x800a16b0, GetFileWaveDataAddressWithLooseBRSAROverride);
 
 }  // namespace
+
+void ForgetLooseSounds() { ResetLooseBRSARExternalBuffers(); }
 
 }  // namespace Sound
 }  // namespace Pulsar

@@ -15,12 +15,15 @@
 #include <PulsarSystem.hpp>
 #include <SillyKartWii.hpp>
 #include <IO/LooseArchiveOverrides.hpp>
-#include <IO/SDIO.hpp>
+#include <IO/MyStuffFolders.hpp>
+#include <CustomCharacters/CharacterFolders.hpp>
 #include <Settings/Settings.hpp>
 #include <include/c_stdio.h>
 #include <include/c_stdlib.h>
+#include <IO/SDIO.hpp>
 #include <include/c_string.h>
 #include <MarioKartWii/Archive/ArchiveFile.hpp>
+#include <MarioKartWii/Scene/GameScene.hpp>
 #include <core/egg/Archive.hpp>
 #include <core/egg/Decomp.hpp>
 #include <core/RK/RKSystem.hpp>
@@ -37,10 +40,7 @@ namespace Pulsar {
 namespace IOOverrides {
 
 namespace {
-// `/CharacterLayers` supports whole-file redirects, tagged archive-member overrides, and modding archives.
 // Tagged files use `member.ext.ArchiveTag`; bundled files use `ModName.ArchiveTag.szs` U8 archives.
-const char kModsRoot[] = "/CharacterLayers";
-const char kModsRootPrefix[] = "/CharacterLayers/";
 const u32 kMaxOverridesTotal = 4096;
 const u32 kBRSAROverrideSlotCount = 1024;
 const u32 kOverrideMaxGrowthOnSourceHeap = 0x100000;
@@ -189,23 +189,26 @@ struct StructuralChildRef {
 
 static OverrideDatabase sOverrideDatabase = {};
 static OverrideDatabase* sActiveOverrideDatabase = &sOverrideDatabase;
-static u8 sLoggedBRSARLayoutFailure[1024] = {};
 static bool sOverrideIndicesAttempted = false;
 static bool sHasWholeFileOverrides = false;
 static bool sModsRootChecked = false;
 static bool sModsRootPresent = false;
-static char sModsRootPath[OVERRIDE_MAX_PATH] = "/CharacterLayers";
+static char sModsRootPath[OVERRIDE_MAX_PATH] = "/My Stuff";
 static bool sOverrideCacheStateInitialized = false;
 static bool sCachedLooseOverridesEnabled = false;
 static char sCachedModFolder[OVERRIDE_MAX_PATH] = "";
+static u32 sCachedFolders[MyStuff::KIND_COUNT] = {};
 static char sLastUIArchiveBase[32] = "";
 static LooseOverrideScratch sLooseOverrideScratch = {};
 
+static const char* GetModsRoot() {
+    static const char* root = nullptr;
+    if (root == nullptr) root = DVD::ConvertPathToEntryNum("/My Stuff") >= 0 ? "/My Stuff" : "/CharacterLayers";
+    return root;
+}
+
 static bool AreLooseArchiveOverridesEnabled() {
-    if (!Settings::Mgr::IsCreated()) {
-        // Settings not initialized yet, assume disabled to avoid unsafe behavior.
-        return false;
-    }
+    if (!Settings::Mgr::IsCreated()) return false;
     return Settings::Mgr::Get().GetSettingValue(Settings::SETTINGSTYPE_MISC, SETTING_LOOSEARCHIVEOVERRIDES) ==
            LOOSEARCHIVEOVERRIDES_ENABLED;
 }
@@ -273,7 +276,7 @@ static u32 GetOverridePriorityFromPath(const char* path) {
         ++index;
     }
 
-    if (index == 0 || basename[index] != '.') return kDefaultOverridePriority;
+    if (index == 0 || basename[index] != '.') return kDefaultOverridePriority - (MyStuff::GetPathInPicked(path) != path ? 1 : 0);
     return value;
 }
 
@@ -375,6 +378,8 @@ static s32 CompareWholeFileBasenames(const char* lhs, const char* rhs) {
 static bool DecodeOverrideRelativePath(char* dest, u32 destSize, const char* src);
 static bool TryParseArchiveTag(const char* relativePath, char* strippedName, u32 strippedNameSize,
                                char* archiveTagLower, u32 archiveTagLowerSize);
+static bool TryParseDirectoryArchiveTag(const char* relativePath, char* strippedName, u32 strippedNameSize,
+                                        char* archiveTagLower, u32 archiveTagLowerSize);
 static bool ExtractTaggedOverrideMetadata(const char* relativePath, char* strippedName, u32 strippedNameSize,
                                           char* archiveTagLower, u32 archiveTagLowerSize, bool& outIsDelete);
 static bool BuildOverridePathWithRoot(const char* root, const char* name, const char* tag, char* outPath, u32 outSize);
@@ -406,7 +411,7 @@ static const char* GetRelativePath(u32 sourcePathOffset) {
 static bool BuildStoredOverridePath(u32 sourcePathOffset, char* outPath, u32 outSize) {
     const char* relativePath = GetRelativePath(sourcePathOffset);
     if (relativePath == nullptr) return false;
-    return BuildOverridePathWithRoot(kModsRoot, relativePath, nullptr, outPath, outSize);
+    return BuildOverridePathWithRoot(GetModsRoot(), relativePath, nullptr, outPath, outSize);
 }
 
 static bool DecodeStoredOverrideRelativePath(u32 sourcePathOffset, char* decodedPath, u32 decodedSize) {
@@ -600,6 +605,18 @@ static bool TryParseBRSAROverride(const char* relativePath, u32& outFileId, u8& 
     memcpy(fileIdStem, lowerName, idLen);
     fileIdStem[idLen] = '\0';
 
+    if (firstDot != lastDot) {
+        const char* secondDot = strchr(firstDot + 1, '.');
+        if (secondDot != nullptr && secondDot < lastDot && firstDot[1] >= '0' && firstDot[1] <= '9') {
+            return false;
+        }
+        for (const char* c = firstDot + 1; c < lastDot; ++c) {
+            if (*c == '-') {
+                return false;
+            }
+        }
+    }
+
     // `<fileId>.<type>` or `<fileId>.<anything>.<type>`
     if (!TryParseExactFileId(fileIdStem, outFileId)) return false;
 
@@ -718,9 +735,7 @@ static u32 GetBasenameHashCapacity(u32 nodeCapacity) {
 }
 
 static void CopyPath(char* dest, u32 destSize, const char* src) {
-    strncpy(dest, src, destSize);
-    // Downstream path logic assumes explicit NUL termination after every bounded copy.
-    dest[destSize - 1] = '\0';
+    snprintf(dest, destSize, "%s", src);
 }
 
 static bool StripDeleteSuffixInPlace(char* path) {
@@ -782,7 +797,11 @@ static bool DecodeOverrideRelativePath(char* dest, u32 destSize, const char* src
 static bool ExtractTaggedOverrideMetadata(const char* relativePath, char* strippedName, u32 strippedNameSize,
                                           char* archiveTagLower, u32 archiveTagLowerSize, bool& outIsDelete) {
     outIsDelete = false;
-    if (!TryParseArchiveTag(relativePath, strippedName, strippedNameSize, archiveTagLower, archiveTagLowerSize)) {
+    bool parsed = TryParseArchiveTag(relativePath, strippedName, strippedNameSize, archiveTagLower, archiveTagLowerSize);
+    if (!parsed) {
+        parsed = TryParseDirectoryArchiveTag(relativePath, strippedName, strippedNameSize, archiveTagLower, archiveTagLowerSize);
+    }
+    if (!parsed) {
         return false;
     }
 
@@ -922,6 +941,7 @@ static bool EnsureLooseOverrideScratchCapacity(u32 nodeCapacity, u32 entryCapaci
     }
 
     FreeLooseOverrideScratch(sLooseOverrideScratch);
+    sLooseOverrideScratch.heap = heap;
 
     sLooseOverrideScratch.nodeOverrideIndex = EGG::Heap::alloc<u16>(sizeof(u16) * targetNodeCapacity, 0x20, heap);
     sLooseOverrideScratch.entryAppliedBits =
@@ -962,7 +982,6 @@ static bool EnsureLooseOverrideScratchCapacity(u32 nodeCapacity, u32 entryCapaci
     sLooseOverrideScratch.basenameHashCapacity = targetBasenameHashCapacity;
     sLooseOverrideScratch.useWideBasenameIndices = useWideBasenameIndices;
     sLooseOverrideScratch.repackCapacity = targetRepackCapacity;
-    sLooseOverrideScratch.heap = heap;
     return true;
 }
 
@@ -1091,7 +1110,7 @@ static void BuildArchiveFileSlotCapacities(const U8Node* nodes, u32 nodeCount, u
 static void ResetModsRootCache() {
     sModsRootChecked = false;
     sModsRootPresent = false;
-    SetModsRootPath(kModsRoot);
+    SetModsRootPath(GetModsRoot());
 }
 
 static void InvalidateOverrideIndices() {
@@ -1116,6 +1135,12 @@ static void RefreshOverrideCacheState() {
     char modFolder[OVERRIDE_MAX_PATH];
     GetCurrentModFolder(modFolder, sizeof(modFolder));
     const bool looseOverridesEnabled = AreLooseArchiveOverridesEnabled();
+    bool areFoldersTheSame = true;
+    for (u32 kind = 0; kind < MyStuff::KIND_COUNT; ++kind) {
+        const u32 folder = Settings::Mgr::GetMyStuffFolder(kind);
+        if (folder != sCachedFolders[kind]) areFoldersTheSame = false;
+        sCachedFolders[kind] = folder;
+    }
 
     if (!sOverrideCacheStateInitialized) {
         CopyPath(sCachedModFolder, sizeof(sCachedModFolder), modFolder);
@@ -1124,7 +1149,7 @@ static void RefreshOverrideCacheState() {
         return;
     }
 
-    if (sCachedLooseOverridesEnabled != looseOverridesEnabled || strcmp(sCachedModFolder, modFolder) != 0) {
+    if (!areFoldersTheSame || sCachedLooseOverridesEnabled != looseOverridesEnabled || strcmp(sCachedModFolder, modFolder) != 0) {
         InvalidateOverrideIndices();
         CopyPath(sCachedModFolder, sizeof(sCachedModFolder), modFolder);
         sCachedLooseOverridesEnabled = looseOverridesEnabled;
@@ -1188,7 +1213,7 @@ static bool GetSDModsRootPath(char* outPath, u32 outSize) {
     // No mod folder means there is no external loose-override root to resolve.
     if (IsEmpty(modFolder)) return false;
 
-    const int written = snprintf(outPath, outSize, "%s/CharacterLayers", modFolder);
+    const int written = snprintf(outPath, outSize, "%s%s", modFolder, GetModsRoot());
     if (written <= 0 || static_cast<u32>(written) >= outSize) return false;
     return true;
 }
@@ -1301,7 +1326,7 @@ static bool ModsRootExists() {
 
     // Probe once; DVD uses `/patches`, SD/Dolphin can resolve to the mod folder.
     sModsRootChecked = true;
-    SetModsRootPath(kModsRoot);
+    SetModsRootPath(GetModsRoot());
     u32 modsIndex = 0;
     u32 modsEnd = 0;
     sModsRootPresent = FindModsDirInFST(modsIndex, modsEnd);
@@ -1313,7 +1338,7 @@ static bool ModsRootExists() {
 }
 
 static bool IsYaz0Data(const u8* data, u32 size) {
-    return data != nullptr && size >= 0x10 && ReadBE32(data) == kYaz0Magic;
+    return data != nullptr && size >= 0x10 && ReadBE32(data) == kYaz0Magic && ReadBE32(data + 4) <= MAX_DECODED_SIZE;
 }
 
 static bool ReadCompressedOverrideDataRange(const char* fullPath, u32 dataOffset, void* dest, u32 size, u32 readOffset) {
@@ -1455,6 +1480,55 @@ struct ParsedScannedOverride {
     const char* basename;
 };
 
+static bool TryParseDirectoryArchiveTag(const char* relativePath, char* strippedName, u32 strippedNameSize,
+                                        char* archiveTagLower, u32 archiveTagLowerSize) {
+    if (strippedName != nullptr && strippedNameSize > 0) strippedName[0] = '\0';
+    if (archiveTagLower != nullptr && archiveTagLowerSize > 0) archiveTagLower[0] = '\0';
+    if (relativePath == nullptr || !HasBuffer(strippedName, strippedNameSize) ||
+        !HasBuffer(archiveTagLower, archiveTagLowerSize)) {
+        return false;
+    }
+
+    const char* lastSlash = nullptr;
+    for (const char* p = relativePath; *p != '\0'; ++p) {
+        if (*p == '/') {
+            lastSlash = p;
+        }
+    }
+
+    if (lastSlash == nullptr || lastSlash == relativePath) {
+        return false;
+    }
+
+    const char* parentStart = relativePath;
+    for (const char* p = lastSlash - 1; p >= relativePath; --p) {
+        if (*p == '/') {
+            parentStart = p + 1;
+            break;
+        }
+    }
+
+    const u32 tagLen = static_cast<u32>(lastSlash - parentStart);
+    if (tagLen == 0 || tagLen + 1 > archiveTagLowerSize) {
+        return false;
+    }
+
+    memcpy(archiveTagLower, parentStart, tagLen);
+    archiveTagLower[tagLen] = '\0';
+    ToLowerInPlace(archiveTagLower);
+
+    const char* filename = lastSlash + 1;
+    const u32 filenameLen = static_cast<u32>(strlen(filename));
+    if (filenameLen + 1 > strippedNameSize) {
+        return false;
+    }
+
+    memcpy(strippedName, filename, filenameLen);
+    strippedName[filenameLen] = '\0';
+
+    return true;
+}
+
 static bool ParseScannedOverride(const char* relativePath, ParsedScannedOverride& out) {
     memset(&out, 0, sizeof(out));
     if (relativePath == nullptr) return false;
@@ -1469,8 +1543,15 @@ static bool ParseScannedOverride(const char* relativePath, ParsedScannedOverride
         return true;
     }
 
-    out.isTagged = TryParseArchiveTag(relativePath, out.strippedName, sizeof(out.strippedName), out.archiveTagLower,
-                                      sizeof(out.archiveTagLower));
+    const bool isWholeFileExtension = EndsWithIgnoreCase(out.basename, ".szs") || EndsWithIgnoreCase(out.basename, ".brstm");
+    if (!isWholeFileExtension) {
+        out.isTagged = TryParseArchiveTag(relativePath, out.strippedName, sizeof(out.strippedName), out.archiveTagLower,
+                                          sizeof(out.archiveTagLower));
+        if (!out.isTagged) {
+            out.isTagged = TryParseDirectoryArchiveTag(MyStuff::GetPathInPicked(relativePath), out.strippedName, sizeof(out.strippedName),
+                                                     out.archiveTagLower, sizeof(out.archiveTagLower));
+        }
+    }
     if (out.isTagged) {
         out.isDelete = StripDeleteSuffixInPlace(out.strippedName);
         if (out.strippedName[0] == '\0') return false;
@@ -1708,7 +1789,7 @@ static bool ScanModdingArchiveFile(ScanBuildState& state, u32 maxTaggedCount, u3
     if (!TryParseModdingArchiveName(relativePath, archiveTagLower, sizeof(archiveTagLower))) return false;
 
     char fullPath[OVERRIDE_MAX_PATH];
-    if (!BuildOverridePathWithRoot(kModsRoot, relativePath, nullptr, fullPath, sizeof(fullPath))) return false;
+    if (!BuildOverridePathWithRoot(GetModsRoot(), relativePath, nullptr, fullPath, sizeof(fullPath))) return false;
 
     EGG::Heap* heap = GetOverridesHeap();
     if (heap == nullptr) heap = RKSystem::mInstance.EGGRootMEM2;
@@ -1867,7 +1948,7 @@ static bool FindModsDirInFST(u32& outIndex, u32& outEnd) {
     const FSTEntry* entries = static_cast<const FSTEntry*>(OS::BootInfo::mInstance.FSTLocation);
     const u32 entryCount = entries[0].size;
     if (entryCount == 0) return false;
-    return ResolveFSTDirByPath(kModsRoot, entryCount, outIndex, outEnd);
+    return ResolveFSTDirByPath(GetModsRoot(), entryCount, outIndex, outEnd);
 }
 
 static void ScanModsDirDVD(ScanBuildState& state, u32 maxTaggedCount, u32 maxWholeFileCount, u32 maxBRSARCount) {
@@ -1875,7 +1956,7 @@ static void ScanModsDirDVD(ScanBuildState& state, u32 maxTaggedCount, u32 maxWho
     u32 modsEnd = 0;
     if (!FindModsDirInFST(modsIndex, modsEnd)) return;
 
-    SetModsRootPath(kModsRoot);
+    SetModsRootPath(GetModsRoot());
     sModsRootPresent = true;
 
     const FSTEntry* fst = static_cast<const FSTEntry*>(OS::BootInfo::mInstance.FSTLocation);
@@ -1913,6 +1994,10 @@ static void ScanModsDirDVD(ScanBuildState& state, u32 maxTaggedCount, u32 maxWho
         if (IsEmpty(name)) continue;
 
         if (FSTEntryIsDir(entry)) {
+            if (depth == 1 && entry.size > i && (CustomCharacters::GetCharacterByName(relPath) != CHARACTER_NONE || MyStuff::IsLeftOut(relPath, name))) {
+                i = entry.size - 1;
+                continue;
+            }
             if (depth >= 32) {
                 // The scan stays non-recursive and fixed-memory; over-deep trees are skipped rather than overflowing.
                 continue;
@@ -1997,7 +2082,9 @@ static void ScanModsDir(ScanBuildState& state, u32 maxTaggedCount, u32 maxWholeF
     if (!ModsRootExists()) return;
 
     IO* io = IO::sInstance;
-    if (io != nullptr && ShouldProbeSDModsPath()) {
+    u32 discIndex = 0;
+    u32 discEnd = 0;
+    if (!FindModsDirInFST(discIndex, discEnd) && io != nullptr && ShouldProbeSDModsPath()) {
         // Prefer SD when available so loose files can change without rebuilding the disc image.
         ScanModsDirSD(state, maxTaggedCount, maxWholeFileCount, maxBRSARCount);
         return;
@@ -2100,11 +2187,6 @@ static bool BRSAROverrideMagicMatches(u8 type, const u8* header) {
     return false;
 }
 
-static bool ShouldLogBRSARLayoutFailure(u32 fileId) {
-    if (fileId >= kBRSAROverrideSlotCount || sLoggedBRSARLayoutFailure[fileId] != 0) return false;
-    sLoggedBRSARLayoutFailure[fileId] = 1;
-    return true;
-}
 
 static bool FindEmbeddedRWAROffset(DVD::FileInfo& info, const BRSAROverrideSlot& entry, u32 searchStart, u32& outOffset,
                                    u32& outSize) {
@@ -2189,6 +2271,7 @@ static bool FindEmbeddedRWAROffsetInMemory(const u8* data, u32 dataSize, u32 sea
 
 static bool TryGetCompressedBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& entry, BRSAROverrideLayout& outLayout,
                                                 const char* relativePath) {
+    if (entry.size < 0x20) return false;
     EGG::Heap* heap = GetOverridesHeap();
     if (heap == nullptr) heap = RKSystem::mInstance.EGGRootMEM2;
     if (heap == nullptr) return false;
@@ -2200,10 +2283,6 @@ static bool TryGetCompressedBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& e
         ReadOverrideDataRange(entry.sourcePathOffset, entry.flags, entry.dataOffset, entryData, entry.size, 0);
     if (!readOk || !BRSAROverrideMagicMatches(entry.type, entryData)) {
         EGG::Heap::free(entryData, heap);
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' compressed member read failed\n",
-                       fileId, relativePath != nullptr ? relativePath : "<missing>");
-        }
         return false;
     }
 
@@ -2211,10 +2290,6 @@ static bool TryGetCompressedBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& e
     if (fileSize < 0x20 || fileSize > entry.size) {
         EGG::Heap::free(entryData, heap);
         entry.layoutState = 2;
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' invalid main size=0x%X entry=0x%X\n",
-                       fileId, relativePath != nullptr ? relativePath : "<missing>", fileSize, entry.size);
-        }
         return false;
     }
 
@@ -2257,19 +2332,11 @@ static bool TryGetBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& entry, BRSA
     char fullPath[OVERRIDE_MAX_PATH];
     if (relativePath == nullptr || !BuildStoredOverridePath(entry.sourcePathOffset, fullPath, sizeof(fullPath)) ||
         entry.size < 0x20) {
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' invalid file metadata size=0x%X\n",
-                       fileId, relativePath != nullptr ? relativePath : "<missing>", entry.size);
-        }
         return false;
     }
 
     DVD::FileInfo info;
     if (!DVD::Open(fullPath, &info)) {
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' header read failed\n", fileId,
-                       relativePath);
-        }
         return false;
     }
 
@@ -2277,18 +2344,10 @@ static bool TryGetBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& entry, BRSA
     const bool headerReadOk = ReadOpenedDVDFileRange(info, header, sizeof(header), entry.dataOffset);
     if (!headerReadOk) {
         DVD::Close(&info);
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' header read failed\n", fileId,
-                       relativePath);
-        }
         return false;
     }
     if (!BRSAROverrideMagicMatches(entry.type, header)) {
         DVD::Close(&info);
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' magic/type mismatch\n", fileId,
-                       relativePath);
-        }
         return false;
     }
 
@@ -2296,10 +2355,6 @@ static bool TryGetBRSAROverrideLayout(u32 fileId, BRSAROverrideSlot& entry, BRSA
     if (fileSize < 0x20 || fileSize > entry.size) {
         DVD::Close(&info);
         entry.layoutState = 2;
-        if (ShouldLogBRSARLayoutFailure(fileId)) {
-            OS::Report("[Pulsar] Loose BRSAR layout failed: fileId=%u path='%s' invalid main size=0x%X entry=0x%X\n",
-                       fileId, relativePath, fileSize, entry.size);
-        }
         return false;
     }
 
@@ -2415,18 +2470,6 @@ static void EnsureOverrideIndicesBuilt() {
     if (countState.brsarCount >= kMaxOverridesTotal) {
         countState.brsarTruncated = true;
     }
-    if (countState.taggedTruncated) {
-        OS::Report("[Pulsar] Loose tagged overrides truncated at %u entries (max %u)\n",
-                   countState.taggedCount, kMaxOverridesTotal);
-    }
-    if (countState.wholeFileTruncated) {
-        OS::Report("[Pulsar] Loose whole-file overrides truncated at %u entries (max %u)\n",
-                   countState.wholeFileCount, kMaxOverridesTotal);
-    }
-    if (countState.brsarTruncated) {
-        OS::Report("[Pulsar] Loose BRSAR overrides truncated at %u entries (max %u)\n",
-                   countState.brsarCount, kMaxOverridesTotal);
-    }
 
     if (countState.taggedCount == 0 && countState.wholeFileCount == 0 && countState.brsarCount == 0) {
         FreeOverrideDatabase(sOverrideDatabase);
@@ -2441,8 +2484,6 @@ static void EnsureOverrideIndicesBuilt() {
 
     EGG::Heap* databaseHeap = GetPersistentOverrideHeap(requiredSize);
     if (databaseHeap == nullptr) {
-        OS::Report("[Pulsar] Loose override database skipped: need 0x%X bytes, no persistent heap available\n",
-                   requiredSize);
         FreeOverrideDatabase(sOverrideDatabase);
         sHasWholeFileOverrides = false;
         return;
@@ -2450,7 +2491,6 @@ static void EnsureOverrideIndicesBuilt() {
 
     void* databaseBlock = EGG::Heap::alloc(requiredSize, 0x20, databaseHeap);
     if (databaseBlock == nullptr) {
-        OS::Report("[Pulsar] Loose override database allocation failed: size=0x%X\n", requiredSize);
         FreeOverrideDatabase(sOverrideDatabase);
         sHasWholeFileOverrides = false;
         return;
@@ -2519,9 +2559,18 @@ static s32 ConvertPathToEntryNumWithLooseOverride(const char* path) {
 }
 kmCall(0x800910b4, ConvertPathToEntryNumWithLooseOverride);
 kmCall(0x8009130c, ConvertPathToEntryNumWithLooseOverride);
-kmCall(0x8015e2d8, ConvertPathToEntryNumWithLooseOverride);
 kmCall(0x80222500, ConvertPathToEntryNumWithLooseOverride);
 kmCall(0x8052a914, ConvertPathToEntryNumWithLooseOverride);
+
+static BOOL DVDOpenWithLooseOverride(const char* path, DVD::FileInfo* info) {
+    if (path == nullptr || info == nullptr) return false;
+
+    const s32 entryNum = ConvertPathToEntryNumWithLooseOverride(path);
+    if (entryNum < 0) return false;
+
+    return DVD::FastOpen(entryNum, info);
+}
+kmBranch(0x8015e2bc, DVDOpenWithLooseOverride);
 
 static u32 GetFileDataStart(const ARC::Header* header) {
     if (header == nullptr) return 0;
@@ -3021,14 +3070,11 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
     if (tempHeap == nullptr) tempHeap = tempCandidates[2].heap;
     if (tempHeap == nullptr) tempHeap = sourceHeap;
     if (tempHeap == nullptr) {
-        OS::Report("[Pulsar] Structural rebuild early fail '%s': no temp heap\n", archiveBaseLower);
         return false;
     }
 
     const u32 oldNodeBytes = sizeof(U8Node) * nodeCount;
     if (header == nullptr || header->combinedNodeSize < oldNodeBytes) {
-        OS::Report("[Pulsar] Structural rebuild early fail '%s': bad header nodes=%u combined=0x%X\n",
-                   archiveBaseLower, nodeCount, header != nullptr ? header->combinedNodeSize : 0);
         return false;
     }
     const u32 nodeOffset = header->nodeOffset;
@@ -3037,14 +3083,11 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
     const char* oldStringTable = reinterpret_cast<const char*>(nodes + nodeCount);
     if (!BuildStructuralAddedFiles(addCandidates, addCandidateCount, addedFiles, addCandidateCount, addedPathPool,
                                     addedPathPoolSize, addedNameBytes, oldStringTableSize, tempHeap)) {
-        OS::Report("[Pulsar] Structural rebuild early fail '%s': added file list\n", archiveBaseLower);
         return false;
     }
     if (addCandidateCount > 0) {
         addedFileEmitted = EGG::Heap::alloc<u8>(addCandidateCount, 0x20, tempHeap);
         if (addedFileEmitted == nullptr) {
-            OS::Report("[Pulsar] Structural rebuild early fail '%s': emitted flags count=%u\n", archiveBaseLower,
-                       addCandidateCount);
             FreeStructuralRebuildTemps(addedFiles, addedPathPool, addedFileEmitted, dirKeepFlags, tempHeap);
             return false;
         }
@@ -3053,7 +3096,6 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
 
     dirKeepFlags = EGG::Heap::alloc<u8>(nodeCount, 0x20, tempHeap);
     if (dirKeepFlags == nullptr) {
-        OS::Report("[Pulsar] Structural rebuild early fail '%s': dir flags nodes=%u\n", archiveBaseLower, nodeCount);
         FreeStructuralRebuildTemps(addedFiles, addedPathPool, addedFileEmitted, dirKeepFlags, tempHeap);
         return false;
     }
@@ -3093,28 +3135,38 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
     const u32 newDataStart = Align32(nodeOffset + newCombinedNodeSize);
     const u32 newSize = Align32(newDataStart + totalDataSize);
 
-    HeapCandidate candidates[4];
-    candidates[0].heap = archiveHeap;
-    candidates[0].reclaimedBytes = 0;
-    candidates[1].heap = RKSystem::mInstance.EGGRootMEM2;
-    candidates[1].reclaimedBytes = 0;
-    candidates[2].heap = GetOverridesHeap();
-    candidates[2].reclaimedBytes = 0;
-    candidates[3].heap = RKSystem::mInstance.EGGRootMEM1;
-    candidates[3].reclaimedBytes = 0;
-    EGG::Heap* repackHeap = FindHeapWithSpace(candidates, 4, newSize);
+    HeapCandidate candidates[6];
+    u32 candCount = 0;
+    candidates[candCount].heap = archiveHeap;
+    candidates[candCount++].reclaimedBytes = 0;
+
+    const GameScene* currentScene = GameScene::GetCurrent();
+    if (currentScene != nullptr) {
+        if (currentScene->structsMem2 != nullptr) {
+            candidates[candCount].heap = currentScene->structsMem2;
+            candidates[candCount++].reclaimedBytes = 0;
+        }
+        if (currentScene->archiveHeapMem2 != nullptr) {
+            candidates[candCount].heap = currentScene->archiveHeapMem2;
+            candidates[candCount++].reclaimedBytes = 0;
+        }
+    }
+    candidates[candCount].heap = RKSystem::mInstance.EGGRootMEM2;
+    candidates[candCount++].reclaimedBytes = 0;
+    candidates[candCount].heap = GetOverridesHeap();
+    candidates[candCount++].reclaimedBytes = 0;
+    candidates[candCount].heap = RKSystem::mInstance.EGGRootMEM1;
+    candidates[candCount++].reclaimedBytes = 0;
+
+    EGG::Heap* repackHeap = FindHeapWithSpace(candidates, candCount, newSize);
 
     if (repackHeap == nullptr) {
-        OS::Report("[Pulsar] Structural rebuild fail '%s': no separate heap for old=0x%X new=0x%X\n",
-                   archiveBaseLower, archiveSize, newSize);
         FreeStructuralRebuildTemps(addedFiles, addedPathPool, addedFileEmitted, dirKeepFlags, tempHeap);
         return false;
     }
 
     u8* newBuffer = static_cast<u8*>(EGG::Heap::alloc(newSize, 0x20, repackHeap));
     if (newBuffer == nullptr) {
-        OS::Report("[Pulsar] Structural loose override rebuild allocation failed for '%s': old=0x%X new=0x%X\n",
-                   archiveBaseLower, archiveSize, newSize);
         FreeStructuralRebuildTemps(addedFiles, addedPathPool, addedFileEmitted, dirKeepFlags, tempHeap);
         return false;
     }
@@ -3163,11 +3215,6 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
 
     success = EmitStructuralRootNode(0, context) && context.nextNodeIndex == newNodeCount &&
               context.nextStringOffset == newStringTableSize;
-    if (!success) {
-        OS::Report("[Pulsar] Structural rebuild detail '%s': emitted=%u/%u strings=%u/%u write=0x%X/0x%X\n",
-                   archiveBaseLower, context.nextNodeIndex, newNodeCount, context.nextStringOffset, newStringTableSize,
-                   context.writeOffset, newSize);
-    }
     if (success) {
         const u32 finalSize = Align32(context.writeOffset);
         if (finalSize < newSize) {
@@ -3183,8 +3230,6 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
         const u32 appliedOverrides = CountAppliedEntries(entryAppliedBits, taggedCandidates);
         SetOverrideResult(outAppliedOverrides, appliedOverrides, outPatchedNodes, context.patchedNodes,
                           outMissingOverrides, missingOverrides);
-        OS::Report("[Pulsar] Structural loose overrides applied for '%s': applied=%u patched=%u missing=%u\n",
-                   archiveBaseLower, appliedOverrides, context.patchedNodes, missingOverrides);
     } else {
         EGG::Heap::free(newBuffer, repackHeap);
     }
@@ -3197,8 +3242,8 @@ static bool RebuildArchiveWithStructuralOverrides(const char* archiveBaseLower, 
 
 bool IsModsPath(const char* path) {
     if (path == nullptr) return false;
-    if (strcmp(path, kModsRoot) == 0) return true;
-    if (StartsWith(path, kModsRootPrefix)) return true;
+    const u32 discRootLen = strlen(GetModsRoot());
+    if (strncmp(path, GetModsRoot(), discRootLen) == 0 && (path[discRootLen] == '\0' || path[discRootLen] == '/')) return true;
 
 
     // Also treat the resolved SD root as internal to avoid recursive redirects.
@@ -3219,6 +3264,10 @@ const char* ResolveWholeFileOverride(const char* path, char* resolvedPath, u32 r
     // Do not redirect individual loose-file requests for these raw resources into `/patches`.
     // Tagged archive-member overrides for the same extensions are also rejected during index construction.
     if (IsBlockedLooseRawOverrideExtension(path)) return path;
+    if (CustomCharacters::ResolvePath(path, resolvedPath, resolvedSize)) {
+        if (outRedirected != nullptr) *outRedirected = true;
+        return resolvedPath;
+    }
     EnsureOverrideIndicesBuilt();
     if (!sHasWholeFileOverrides) return path;
 
@@ -3351,8 +3400,12 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
     // Applied override count can differ from patched nodes when a basename fans out.
 
     EnsureOverrideIndicesBuilt();
-    if (sOverrideDatabase.taggedEntries == nullptr || sOverrideDatabase.taggedCount == 0) return false;
-    if (archiveBase == nullptr || IsEmpty(archiveBaseLower)) return false;
+    if (sOverrideDatabase.taggedEntries == nullptr || sOverrideDatabase.taggedCount == 0) {
+        return false;
+    }
+    if (archiveBase == nullptr || IsEmpty(archiveBaseLower)) {
+        return false;
+    }
     if (sourceHeap == nullptr) {
         return false;
     }
@@ -3523,10 +3576,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
 
     if (!anyOverrides) {
         FreeStructuralMatchTemps(nodeDeleteFlags, structuralAddCandidates, structuralTempHeap);
-        if (missingOverrides > 0) {
-            OS::Report("[Pulsar] Loose overrides skipped for '%s': %u tagged file(s) did not match archive contents\n",
-                       archiveBaseLower, missingOverrides);
-        }
         SetOverrideResult(outAppliedOverrides, 0, outPatchedNodes, 0, outMissingOverrides, missingOverrides);
         return false;
     }
@@ -3536,10 +3585,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
             archiveBaseLower, archiveBase, archiveSize, sourceHeap, archiveHeap, header, nodes, nodeCount, nodeOverrideIndex,
             nodeDeleteFlags, structuralAddCandidates, structuralAddCandidateCount, rangeStart, taggedCandidates,
             entryAppliedBits, missingOverrides, outAppliedOverrides, outPatchedNodes, outMissingOverrides);
-        if (!rebuilt) {
-            OS::Report("[Pulsar] Structural loose override rebuild failed for '%s': candidates=%u missing=%u\n",
-                       archiveBaseLower, structuralAddCandidateCount, missingOverrides);
-        }
         FreeStructuralMatchTemps(nodeDeleteFlags, structuralAddCandidates, structuralTempHeap);
         return rebuilt;
     }
@@ -3558,7 +3603,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
             break;
         }
     }
-
 
     u32 patchedNodes = 0;
     if (!needsRepack) {
@@ -3600,18 +3644,21 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
     const u32 growth = (newSize > archiveSize) ? (newSize - archiveSize) : 0;
     EGG::Heap* repackHeap = archiveHeap;
 
-    EGG::Heap* candidates[3];
-    candidates[0] = RKSystem::mInstance.EGGRootMEM2;
-    candidates[1] = RKSystem::mInstance.EGGRootMEM1;
-    candidates[2] = GetOverridesHeap();
+    EGG::Heap* candidates[5];
+    u32 candCount = 0;
+    const GameScene* currentScene = GameScene::GetCurrent();
+    if (currentScene != nullptr) {
+        if (currentScene->structsMem2 != nullptr) candidates[candCount++] = currentScene->structsMem2;
+        if (currentScene->archiveHeapMem2 != nullptr) candidates[candCount++] = currentScene->archiveHeapMem2;
+    }
+    candidates[candCount++] = RKSystem::mInstance.EGGRootMEM2;
+    candidates[candCount++] = RKSystem::mInstance.EGGRootMEM1;
+    candidates[candCount++] = GetOverridesHeap();
 
-
-    // Prefer a roomier heap; source-heap growth stays capped.
-
-    for (u32 i = 0; i < 3; ++i) {
+    for (u32 i = 0; i < candCount; ++i) {
         EGG::Heap* candidate = candidates[i];
+        const u32 available = candidate != nullptr ? candidate->getAllocatableSize(0x20) : 0;
         if (candidate == nullptr || candidate == archiveHeap) continue;
-        const u32 available = candidate->getAllocatableSize(0x20);
         if (available < newSize) continue;
         repackHeap = candidate;
         break;
@@ -3669,7 +3716,7 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
                 u32 j = i;
                 while (j > 0) {
                     const u32 prevNode = repackOrder[j - 1];
-                    if (nodes[prevNode].dataOffset >= keyOffset) break;
+                    if (nodes[prevNode].dataOffset > keyOffset) break;
                     repackOrder[j] = prevNode;
                     --j;
                 }
@@ -3705,8 +3752,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
         triedSourceHeap = true;
     }
     if (newBuffer == nullptr) {
-        OS::Report("[Pulsar] Loose override repack allocation failed for '%s': old=0x%X new=0x%X growth=0x%X%s\n",
-                   archiveBaseLower, archiveSize, newSize, growth, allowSourceHeap ? "" : " source-heap growth capped");
         if (archiveBase == nullptr && compressedData != nullptr) {
             // Same-heap repack may already have released the old archive, so rebuild the original before bailing out.
             archiveBase = static_cast<u8*>(EGG::Heap::alloc(originalArchiveSize, 0x20, sourceHeap));
@@ -3719,11 +3764,10 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
         if (archiveBase != nullptr) {
             ARC::Header* fallbackHeader = reinterpret_cast<ARC::Header*>(archiveBase);
             U8Node* fallbackNodes = reinterpret_cast<U8Node*>(archiveBase + fallbackHeader->nodeOffset);
+            BuildArchiveFileSlotCapacities(fallbackNodes, nodeCount, originalArchiveSize, fileNodeOrder, fileSlotCapacities);
             const u32 oversizedNodes =
                 CountInPlaceOversizedOverrides(fallbackNodes, nodeCount, nodeOverrideIndex, fileSlotCapacities);
             if (oversizedNodes > 0) {
-                OS::Report("[Pulsar] Loose override repack fallback rejected for '%s': oversized=%u missing=%u\n",
-                           archiveBaseLower, oversizedNodes, missingOverrides);
                 SetOverrideResult(outAppliedOverrides, 0, outPatchedNodes, 0, outMissingOverrides, missingOverrides);
                 return false;
             }
@@ -3733,8 +3777,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
             const u32 appliedOverrides = CountAppliedEntries(entryAppliedBits, taggedCandidates);
 
             if (patchedNodes > 0) {
-                OS::Report("[Pulsar] Loose override repack fallback used for '%s': applied=%u patched=%u oversized=%u missing=%u\n",
-                           archiveBaseLower, appliedOverrides, patchedNodes, oversizedNodes, missingOverrides);
                 SetOverrideResult(outAppliedOverrides, appliedOverrides, outPatchedNodes, patchedNodes,
                                   outMissingOverrides, missingOverrides);
                 return true;
@@ -3800,37 +3842,26 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
             const u16 idx = nodeOverrideIndex[nodeIdx];
             const u32 oldOffset = nodes[nodeIdx].dataOffset;
             const u32 oldSize = nodes[nodeIdx].dataSize;
-            bool useOverride = (idx != kInvalidScratchIndex16);
-            u32 newFileSize = useOverride ? sOverrideDatabase.taggedEntries[idx].size : oldSize;
+            const bool useOverride = (idx != kInvalidScratchIndex16);
+            const u32 newFileSize = useOverride ? sOverrideDatabase.taggedEntries[idx].size : oldSize;
 
             writeOffset = Align32(writeOffset);
             const u32 alignedSize = Align32(newFileSize);
             if (writeOffset + alignedSize > newSize) {
-                const TaggedOverrideEntry& entry = sOverrideDatabase.taggedEntries[idx];
-                const char* relativePath = GetRelativePath(entry.sourcePathOffset);
-                OS::Report("[Pulsar] Loose override '%s' skipped in '%s': repack buffer too small for 0x%X bytes\n",
-                           relativePath != nullptr ? relativePath : "<missing>", archiveBaseLower, newFileSize);
-                // Recover by copying the original member instead of throwing away the entire repack.
-                useOverride = false;
-                newFileSize = oldSize;
                 repackPartialFailure = true;
+                break;
             }
 
             newNodes[nodeIdx].dataOffset = writeOffset;
             if (useOverride) {
                 const TaggedOverrideEntry& entry = sOverrideDatabase.taggedEntries[idx];
                 if (!ReadOverrideFile(entry, newBuffer + writeOffset)) {
-                    // Keep the staging buffer parseable; the partial repack is discarded below.
-                    useOverride = false;
-                    newFileSize = oldSize;
                     repackPartialFailure = true;
-                } else {
-                    MarkEntryApplied(entryAppliedBits, idx - rangeStart);
-                    ++patchedNodes;
+                    break;
                 }
-            }
-
-            if (!useOverride) {
+                MarkEntryApplied(entryAppliedBits, idx - rangeStart);
+                ++patchedNodes;
+            } else {
                 memcpy(newBuffer + writeOffset, archiveBase + oldOffset, oldSize);
             }
 
@@ -3845,8 +3876,6 @@ bool ApplyLooseOverrides(const char* archiveBaseLower, u8*& archiveBase, u32& ar
 
     const u32 appliedOverrides = CountAppliedEntries(entryAppliedBits, taggedCandidates);
     if (repackPartialFailure) {
-        OS::Report("[Pulsar] Loose override repack incomplete for '%s': applied=%u patched=%u missing=%u\n",
-                   archiveBaseLower, appliedOverrides, patchedNodes, missingOverrides);
         if (useSameHeapRepack && compressedData != nullptr) {
             EGG::Decomp::decodeSZS(const_cast<u8*>(compressedData), newBuffer);
             if (newSize > originalArchiveSize) {
@@ -3924,7 +3953,8 @@ static void ArchiveFileLoadOverride(ArchiveFile* file, const char* path, EGG::He
         }
     }
     char resolvedPath[OVERRIDE_MAX_PATH];
-    const char* finalPath = ResolveWholeFileOverride(requestedPath, resolvedPath, sizeof(resolvedPath), nullptr);
+    bool redirected = false;
+    const char* finalPath = ResolveWholeFileOverride(requestedPath, resolvedPath, sizeof(resolvedPath), &redirected);
 
 
     if ((isCompressed == 0) || (dumpHeap == nullptr)) {
@@ -3944,6 +3974,11 @@ static void ArchiveFileLoadOverride(ArchiveFile* file, const char* path, EGG::He
 
         void* rippedData = EGG::DvdRipper::LoadToMainRAM(finalPath, nullptr, dumpHeap, ripAlloc, 0, nullptr,
                                                          &file->compressedArchiveSize);
+        if (rippedData == nullptr && redirected && requestedPath != nullptr) {
+            file->compressedArchiveSize = 0;
+            rippedData = EGG::DvdRipper::LoadToMainRAM(requestedPath, nullptr, dumpHeap, ripAlloc, 0, nullptr,
+                                                       &file->compressedArchiveSize);
+        }
         file->compressedArchive = rippedData;
 
         if (file->compressedArchiveSize == 0 || rippedData == nullptr) {
@@ -3966,7 +4001,11 @@ static void ArchiveFileLoadOverride(ArchiveFile* file, const char* path, EGG::He
             file->dumpHeap = nullptr;
             file->status = ARCHIVE_STATUS_DECOMPRESSED;
         } else {
-            file->Decompress(requestedPath, mountHeap, info);
+            if (file->compressedArchive == nullptr || file->compressedArchiveSize == 0) {
+                file->status = ARCHIVE_STATUS_NONE;
+            } else {
+                file->Decompress(requestedPath, mountHeap, info);
+            }
             if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
                 EGG::Heap::free(file->compressedArchive, file->dumpHeap);
                 file->compressedArchive = nullptr;
