@@ -1,4 +1,5 @@
 #include <CustomCharacters/CustomCharacters.hpp>
+#include <IO/LooseArchiveOverrides.hpp>
 
 namespace Pulsar {
 namespace CustomCharacters {
@@ -148,11 +149,16 @@ CharacterId MenuBRRESCharacter(CharacterId character) {
 }
 
 bool HasSkin(CharacterId character, u8 table) {
+    if (IsFolderSkin(character, table)) return IOOverrides::AreLooseArchiveOverridesEnabledForDebug();
     return table == TABLE_DEFAULT || CustomDriverFileExists(character, table);
 }
 
 u8 NormalizeTable(CharacterId character, u8 table) {
     return HasSkin(character, table) ? table : TABLE_DEFAULT;
+}
+
+u8 SharedTable(CharacterId character, u8 table) {
+    return IsFolderSkin(character, table) ? TABLE_DEFAULT : NormalizeTable(character, table);
 }
 
 u32 SkinBmgId(u32 start, CharacterId character, u8 table) {
@@ -162,7 +168,7 @@ u32 SkinBmgId(u32 start, CharacterId character, u8 table) {
         if (start != CUSTOM_CHARACTER_AUTHOR_BMG_START) return 0;
         return (static_cast<u32>(character) << 16) | start;
     }
-    if (!HasSkin(character, table)) return 0;
+    if (!HasSkin(character, table) || IsFolderSkin(character, table)) return 0;
     return (static_cast<u32>(character) << 16) | start | table;
 }
 
@@ -495,7 +501,7 @@ u8 OfflineCpuSkinTable(const RacedataScenario &scenario, u8 playerId, CharacterI
             u8 valid[TABLE_COUNT];
             u8 count = 0;
             for (u8 table = 0; table < TABLE_COUNT; ++table) {
-                if (HasSkin(cpuCharacter, table)) valid[count++] = table;
+                if (HasSkin(cpuCharacter, table) && !IsFolderSkin(cpuCharacter, table)) valid[count++] = table;
             }
             if (count == 0) continue;
             Random random(static_cast<s32>(signature ^ (static_cast<u32>(i) * 0x1f123bb5)));
@@ -515,7 +521,18 @@ u8 SavedGhostSkinTable(const RacedataScenario &scenario, u8 playerId, CharacterI
 
     const u32 table = Racedata::sInstance->ghosts[rkgIndex].header.customCharacterTable;
     if (table > CUSTOM_TABLE_LIMIT) return TABLE_DEFAULT;
-    return NormalizeTable(character, static_cast<u8>(table));
+    return SharedTable(character, static_cast<u8>(table));
+}
+
+u8 AwardSkinTable(const RacedataPlayer &shown) {
+    const RacedataScenario &award = Racedata::sInstance->awardScenario;
+    for (u8 i = 0; i < ONLINE_PLAYER_COUNT; ++i) {
+        const RacedataPlayer &player = award.players[i];
+        if (player.playerType == PLAYER_REAL_LOCAL && player.characterId == shown.characterId && player.kartId == shown.kartId) {
+            return SelectedTable(shown.characterId);
+        }
+    }
+    return TABLE_DEFAULT;
 }
 
 u8 RaceSkinTable(u8 playerId, CharacterId character) {
@@ -524,6 +541,7 @@ u8 RaceSkinTable(u8 playerId, CharacterId character) {
     if (racedata != nullptr && playerId < racedata->racesScenario.playerCount) {
         const RacedataScenario &scenario = racedata->racesScenario;
         const GameMode mode = scenario.settings.gamemode;
+        if (mode == MODE_AWARD) return AwardSkinTable(scenario.players[playerId]);
         const bool offlineCpuSkinMode = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE || mode == MODE_BATTLE;
         const bool offlineCpu = scenario.players[playerId].playerType == PLAYER_CPU;
         if (offlineCpuSkinMode && offlineCpu && !IsOnlineRoom(RKNet::Controller::sInstance) && DisplayOnlineSkins() && !IsLocalMultiplayer()) {
@@ -537,7 +555,7 @@ u8 RaceSkinTable(u8 playerId, CharacterId character) {
     if (IsLocalMultiplayer()) return IsLocalRacePlayer(playerId) ? SelectedTable(character) : TABLE_DEFAULT;
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     if (IsOnlineRoom(controller) && DisplayOnlineSkins()) {
-        return IsLocalRacePlayer(playerId) ? SelectedTable(character) : NormalizeTable(character, onlineCharacterTables[playerId]);
+        return IsLocalRacePlayer(playerId) ? SelectedTable(character) : SharedTable(character, onlineCharacterTables[playerId]);
     }
     return IsLocalRacePlayer(playerId) ? SelectedTable(character) : TABLE_DEFAULT;
 }

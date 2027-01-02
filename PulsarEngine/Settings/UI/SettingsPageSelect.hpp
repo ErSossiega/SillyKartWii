@@ -13,7 +13,8 @@ class SettingsPageSelect : public Pages::MenuInteractable {
 public:
     static const PulPageId id = PULPAGE_SETTINGSPAGESELECT;
     static const u32 regionButtonIdx = Settings::Params::pageCount; //extra button after the settings pages, opens RegionPage
-    static const u32 buttonCount = Settings::Params::pageCount + 1;
+    static const u32 myStuffButtonIdx = regionButtonIdx + 1;
+    static const u32 buttonCount = myStuffButtonIdx + 1;
 
     SettingsPageSelect();
     ~SettingsPageSelect() override {}

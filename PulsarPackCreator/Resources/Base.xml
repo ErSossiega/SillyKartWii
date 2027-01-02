@@ -31,7 +31,7 @@
 		<folder external="/{$pack}/Tracks" disc="/Race/Course" create="true"/>
 		<folder external="/{$pack}/Assets" disc="/" create="true"/>
 		<folder external="/{$pack}/CustomCharacter" disc="/" create="true"/>
-		<folder external="/{$pack}/CharacterLayers" disc="/CharacterLayers" create="true"/>
+		<folder external="/{$pack}/CharacterLayers" disc="/Race/Kart" create="true"/>
 		<folder external="/{$pack}/CTBRSTM" disc="/Sound/strm" create="true"/>
 		<folder external="/{$pack}/Ghosts/Experts" disc="/Experts" create="true" />
 	</patch>	
@@ -42,7 +42,7 @@
 		<file external="/ctgpr/My Stuff/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />
 	</patch>	
 	<patch id="{$pack}Load">
-		<folder external="/{$pack}/My Stuff" />
+		<folder external="/{$pack}/My Stuff" disc="/My Stuff" create="true"/>
 		<file external="/{$pack}/My Stuff/title_bg.brstm" disc="/sound/strm/title_bg.brstm" create="true" />
 		<file external="/{$pack}/My Stuff/offline_bg.brstm" disc="/sound/strm/offline_bg.brstm" create="true" />
 		<file external="/{$pack}/My Stuff/wifi_bg.brstm" disc="/sound/strm/wifi_bg.brstm" create="true" />	
