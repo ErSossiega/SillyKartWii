@@ -13,6 +13,11 @@
 namespace Pulsar {
 namespace Network {
 
+extern BootHook LoginRegion;
+void UpdateRegion() {
+    LoginRegion.func();
+}
+
 static void CalcSectionAfterRace(SectionMgr* sectionMgr, SectionId id) {
 
     UI::ChooseNextTrack* choosePage = reinterpret_cast<UI::ExpSection*>(sectionMgr->curSection)->GetPulPage<UI::ChooseNextTrack>();
