@@ -1338,7 +1338,7 @@ static bool ModsRootExists() {
 }
 
 static bool IsYaz0Data(const u8* data, u32 size) {
-    return data != nullptr && size >= 0x10 && ReadBE32(data) == kYaz0Magic;
+    return data != nullptr && size >= 0x10 && ReadBE32(data) == kYaz0Magic && ReadBE32(data + 4) <= MAX_DECODED_SIZE;
 }
 
 static bool ReadCompressedOverrideDataRange(const char* fullPath, u32 dataOffset, void* dest, u32 size, u32 readOffset) {

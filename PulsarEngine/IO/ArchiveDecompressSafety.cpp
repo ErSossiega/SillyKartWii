@@ -73,7 +73,7 @@ static void SafeDecompress(ArchiveFile* file, const char* path, EGG::Heap* heap,
     }
 
     u32 expandSize = EGG::Decomp::getExpandSize(compressedData);
-    if (expandSize == 0) {
+    if (expandSize == 0 || expandSize > MAX_DECODED_SIZE) {
         FailDecompress(file);
         return;
     }
