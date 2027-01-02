@@ -17,7 +17,7 @@ enum SettingsContext {
 
 class Params {
 public:
-    static const int pulsarPageCount = 11;
+    static const int pulsarPageCount = 12;
     static const int userPageCount = 0;
     static const int pageCount = pulsarPageCount + userPageCount;
 
@@ -42,6 +42,8 @@ enum Type {
     SETTINGSTYPE_FREEROAM,
     SETTINGSTYPE_CHARACTERS,
     SETTINGSTYPE_TT,
+    SETTINGSTYPE_BUTTONREMAP,
+    SETTINGSTYPE_SOUND,
 };
 
 enum UserType {
@@ -287,6 +289,7 @@ enum MiscSettings {
     SETTINGMISC_RADIO_INTENSE_CPUS = 5,
     SETTINGMISC_RADIO_FPS_DISPLAY = 6,
     SETTINGMISC_RADIO_DOUBLE_ITEMS = 7,
+    SETTINGMISC_RADIO_WALL_RIDE = 8,
     SETTINGMISC_SCROLL_HUDCOLOR = 0 + 8,
     SETTING_LOOSEARCHIVEOVERRIDES = 1 + 8,
     SETTING_DISPLAYCUSTOMSKINS = 2 + 8,
@@ -363,6 +366,11 @@ enum MiscSettingDoubleItems {
     MISCSETTING_DOUBLE_ITEMS_ENABLED = 0x1
 };
 
+enum MiscSettingWallRide {
+    MISCSETTING_WALL_RIDE_DISABLED = 0x0,
+    MISCSETTING_WALL_RIDE_ENABLED = 0x1
+};
+
 enum MiscSettingHUDColor {
     HUDCOLOR_WHITE = 0x0,
     HUDCOLOR_BLACK = 0x1,
@@ -435,6 +443,26 @@ enum TTSettingItem {
     TTSETTING_ITEM_STAR = 0x1,
     TTSETTING_ITEM_MEGA = 0x2,
     TTSETTING_ITEM_BB = 0x3
+};
+
+enum SoundSettings {
+    SETTINGSOUND_SCROLL_RACEMUSICVOLUME = 0 + 8,
+    SETTINGSOUND_SCROLL_ENGINEVOLUME = 1 + 8,
+    SETTINGSOUND_SCROLL_MENUMUSICVOLUME = 2 + 8
+};
+
+enum SoundSettingVolume {
+    SOUNDSETTING_VOLUME_0 = 0,
+    SOUNDSETTING_VOLUME_1 = 1,
+    SOUNDSETTING_VOLUME_2 = 2,
+    SOUNDSETTING_VOLUME_3 = 3,
+    SOUNDSETTING_VOLUME_4 = 4,
+    SOUNDSETTING_VOLUME_5 = 5,
+    SOUNDSETTING_VOLUME_6 = 6,
+    SOUNDSETTING_VOLUME_7 = 7,
+    SOUNDSETTING_VOLUME_8 = 8,
+    SOUNDSETTING_VOLUME_9 = 9,
+    SOUNDSETTING_VOLUME_10 = 10
 };
 
 }//namespace Pulsar

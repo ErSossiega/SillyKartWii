@@ -82,7 +82,7 @@ void PauseButtons::OnButtonClick(PushButton& button, u32 hudSlotId) {
 static u32 GetButtonCount(Pages::TTPause* page) {
     if(!HasSaveStateButtons()) return page->Pages::TTPause::GetButtonCount();
     page->onButtonClickHandler.ptmf = &PauseButtons::OnButtonClick;
-    return pauseButtonCount;
+    return pauseButtonCount;    
 }
 kmWritePointer(0x808bded8, GetButtonCount);
 

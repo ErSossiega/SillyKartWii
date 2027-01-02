@@ -25,15 +25,15 @@ const float CHARGE_STEERING_FACTOR = 0.5f;
 bool IsChargeJumpButtonPressed(u8 playerId, u16 buttonRaw) {
     const Raceinfo* raceinfo = Raceinfo::sInstance;
     if(!raceinfo || !raceinfo->players || playerId >= MAX_KART_PLAYERS) return false;
-    
+
     const RaceinfoPlayer* player = raceinfo->players[playerId];
     if(!player) return false;
-    
+
     const Input::RealControllerHolder* controllerHolder = player->realControllerHolder;
     if(!controllerHolder || !controllerHolder->curController) return false;
-    
+
     const ControllerType controllerType = controllerHolder->curController->GetType();
-    
+
     if(controllerType == GCN) {
         const bool isBButtonPressed = (buttonRaw & PAD::PAD_BUTTON_B) != 0;
         const bool isRButtonPressed = (buttonRaw & PAD::PAD_BUTTON_R) != 0;
@@ -49,7 +49,7 @@ bool IsChargeJumpButtonPressed(u8 playerId, u16 buttonRaw) {
         const bool isRButtonPressed = (buttonRaw & WPAD::WPAD_CL_TRIGGER_R) != 0;
         return isBButtonPressed && !isRButtonPressed;
     }
-    
+
     return false;
 }
 
@@ -100,8 +100,8 @@ void BeginPlayerDrift(PlayerDriftState& state, bool isStraight) {
 u8 GetTurboTier(const Kart::Movement& movement) {
     const KartType type = movement.GetType();
     if(movement.driftState >= 4
-        || (type == INSIDE_BIKE && movement.smtCharge >= 350)
-        || (type != INSIDE_BIKE && type != OUTSIDE_BIKE && movement.smtCharge >= 550)) {
+        || (type == INSIDE_BIKE && movement.smtCharge >= 346)
+        || (type != INSIDE_BIKE && type != OUTSIDE_BIKE && movement.smtCharge >= 544)) {
         return 3;
     }
     if(movement.driftState >= 3) return 2;
@@ -120,7 +120,7 @@ void TrackUmtCharge(Kart::Movement& movement, PlayerDriftState& state) {
         return;
     }
 
-    const u16 umtChargeFrames = movement.GetType() == INSIDE_BIKE ? 90 : 125;
+    const u16 umtChargeFrames = movement.GetType() == INSIDE_BIKE ? 89 : 124;
     if(state.framesAtSmt < umtChargeFrames) ++state.framesAtSmt;
     if(state.framesAtSmt >= umtChargeFrames) state.turboTier = 3;
 }
@@ -160,8 +160,8 @@ void UpdateStraightCharge(Kart::Movement& movement, Kart::Status& status, Player
         movement.UpdateMTCharge();
         if(isBike && movement.driftState >= 2) {
             // Bikes lack the kart's neutral-stick SMT charge counter.
-            const s16 smtThreshold = type == INSIDE_BIKE ? 170 : 300;
-            const s16 umtThreshold = type == INSIDE_BIKE ? 350 : 550;
+            const s16 smtThreshold = type == INSIDE_BIKE ? 168 : 297;
+            const s16 umtThreshold = type == INSIDE_BIKE ? 346 : 544;
             if(movement.smtCharge < umtThreshold) movement.smtCharge += 2;
             if(movement.smtCharge >= umtThreshold) movement.driftState = 4;
             else if(movement.smtCharge >= smtThreshold) movement.driftState = 3;
@@ -223,7 +223,7 @@ void UpdateManualDriftWithChargeJump(Kart::Movement& movement) {
     const u32 steeringInput = status.bitfield0 & STEERING_INPUT_MASK;
     const bool driftInput = (status.bitfield0 & DRIFT_INPUT) != 0;
     const bool manualDriftMode = (status.bitfield4 & 0x10) == 0;
-    
+
     // Check for charge jump button press - get buttonRaw from controller holder
     const Raceinfo* raceinfo = Raceinfo::sInstance;
     bool chargeJumpInput = false;
@@ -234,7 +234,7 @@ void UpdateManualDriftWithChargeJump(Kart::Movement& movement) {
             chargeJumpInput = IsChargeJumpButtonPressed(playerId, buttonRaw);
         }
     }
-    
+
     // Start straight drift only with charge jump button (not drift button)
     const bool startStraightDrift = !wasDrifting && !state.pendingStraightDrift
         && steeringInput == 0 && chargeJumpInput && accelerating && groundedBefore
@@ -465,4 +465,4 @@ kmCall(0x80579300, UpdateChargeJumpTurn);
 kmBranch(0x805896bc, GetChargeJumpBikeLean);
 
 }//namespace Race
-}//namespace Pulsar
+}

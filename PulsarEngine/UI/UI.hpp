@@ -211,6 +211,16 @@ enum BMG {
     MENU_TRANSMISSION_HELP_DESC = 0x15006,
     MENU_TRANSMISSION_TITLE = 0x15007,
 
+    //Save States (Time Trials)
+    BMG_SAVESTATE_SAVE = 0x2c00,
+    BMG_SAVESTATE_LOAD = 0x2c01,
+    BMG_SAVESTATES_OFF = 0x2c02, //the pause menu's Save States & Item Wheel switch
+    BMG_SAVESTATES_ON = 0x2c03,
+    BMG_SAVESTATE_NO_GHOST = 0x2c04,
+    BMG_ITEMWHEEL_HELP_GCN = 0x2c05, //the pause menu's line under the buttons while Save States & Item Wheel is selected: the button on that controller
+    BMG_ITEMWHEEL_HELP_CLASSIC = 0x2c06,
+    BMG_ITEMWHEEL_HELP_NUNCHUCK = 0x2c07,
+    BMG_ITEMWHEEL_HELP_WHEEL = 0x2c08,
 
     BMG_CUPS = 0x10000,
     BMG_TRACKS = 0x20000,
@@ -253,9 +263,6 @@ enum BMG {
 
     // Character settings page title
     BMG_CHARACTER_PAGE_TITLE = 0x2A30,
-
-    BMG_SAVESTATES_OFF = 0x2c02,
-    BMG_SAVESTATES_ON = 0x2c03,
 
     //ADD 0x50000 to all of these for YOUR settings, 0x52f01 = the button text etc...
     BMG_SETTINGS_PAGE = 0x2f01,

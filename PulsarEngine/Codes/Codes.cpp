@@ -16,6 +16,9 @@ kmWrite32(0x80643C2C, 0x60000000);
 // Allow Pausing Before Race Starts [Sponge]
 kmWrite32(0x80856a28, 0x40810050);
 
+// Show Nametags During Countdown [Ro]
+kmWrite32(0x807F13F8, 0x4800006C);
+
 // No Disconnect on Countdown [_tZ]
 kmWrite32(0x80655578, 0x60000000);
 

@@ -10,6 +10,9 @@ DoFuncsHook* Hook::settingsHooks = nullptr;
 
 Mgr* Mgr::sInstance = nullptr;
 
+// Forward declaration
+static void InitializePageDefaults(Page& page, u32 pageType);
+
 void Mgr::SaveTask(void*) {
     sInstance->Save();
 }
@@ -66,6 +69,12 @@ void Mgr::Init(const u16* totalTrophyCount, const char* path/*, const char *curM
         buffer = io->Alloc<Binary>(size);
         memset(buffer, 0, size);
         new(buffer) Binary(this->pulsarPageCount, this->userPageCount, trackCount);
+        
+        // Initialize default values for all pages
+        PagesHolder& pages = buffer->GetSection<PagesHolder>();
+        for(u32 i = 0; i < this->pulsarPageCount; ++i) {
+            InitializePageDefaults(pages.pages[i], i);
+        }
     }
 
     TrophiesHolder& trophies = buffer->GetSection<TrophiesHolder>();
@@ -129,6 +138,17 @@ void Mgr::SetSettingValue(Type type, u32 setting, u8 value) {
 void Mgr::SetUserSettingValue(UserType type, u32 setting, u8 value) {
     PagesHolder& pagesHolder = this->rawBin->GetSection<PagesHolder>();
     pagesHolder.pages[type + pagesHolder.pulsarPageCount].settings[setting] = value;
+}
+
+// Helper function to set default values for newly created pages
+static void InitializePageDefaults(Page& page, u32 pageType) {
+    // Set volume defaults for SOUND page (page 11)
+    if(pageType == SETTINGSTYPE_SOUND) {
+        // Volume scrollers are at indices 8, 9, 10 (race music, engine, menu music)
+        page.settings[SETTINGSOUND_SCROLL_RACEMUSICVOLUME] = 10;  // Default to max volume
+        page.settings[SETTINGSOUND_SCROLL_ENGINEVOLUME] = 10;     // Default to max volume
+        page.settings[SETTINGSOUND_SCROLL_MENUMUSICVOLUME] = 10;  // Default to max volume
+    }
 }
 
 void Mgr::AdjustSections() {
@@ -259,6 +279,7 @@ void Mgr::AdjustSectionsSizes() {
     if(this->pulsarPageCount > srcPages.pulsarPageCount) {
         for(u32 newPageIdx = srcPages.pulsarPageCount; newPageIdx < this->pulsarPageCount; ++newPageIdx) {
             memset(&destPages.pages[newPageIdx].settings, 0, sizeof(Page));
+            InitializePageDefaults(destPages.pages[newPageIdx], newPageIdx);
         }
     }
     
@@ -326,6 +347,7 @@ Binary* Mgr::CreateFromOld(const Binary* old) {
         if(this->pulsarPageCount > pageCount) {
             for(u32 newPageIdx = pageCount; newPageIdx < this->pulsarPageCount; ++newPageIdx) {
                 memset(&pages.pages[newPageIdx].settings, 0, sizeof(Page));
+                InitializePageDefaults(pages.pages[newPageIdx], newPageIdx);
             }
         }
 

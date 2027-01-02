@@ -10,6 +10,8 @@
 #include <PulsarSystem.hpp>
 #include <Race/ChargeJumps.hpp>
 #include <Race/WallRide.hpp>
+#include <Settings/Settings.hpp>
+#include <Settings/SettingsParam.hpp>
 #include <include/c_string.h>
 
 namespace Pulsar {
@@ -232,6 +234,10 @@ void JumpOffWall(Kart::Movement& movement, Kart::Status& status, Kart::Physics& 
     state.hopFrames = HOP_FRAMES;
     SetVec(physics.speed0, away.x * 26.0f, lift, away.z * 26.0f);
 
+    // Reset camera orientation before trick so camera follows properly
+    SetVec(movement.up, 0.0f, 1.0f, 0.0f);
+    SetVec(movement.smoothedUp, 0.0f, 1.0f, 0.0f);
+
     if(movement.trick->nextTimer <= 0) movement.trick->nextDirection = 1;
     status.bitfield1 |= TRICK_START_FLAG;
     movement.trick->TryStart(Vec3(movement.dir.z, 0.0f, -movement.dir.x));
@@ -356,7 +362,7 @@ void UpdateBodyCollisions(Kart::Collision& collision) {
     Kart::Status& status = *collision.pointers->kartStatus;
     Kart::PhysicsHolder& physicsHolder = collision.GetPhysicsHolder();
     Kart::Physics& physics = *physicsHolder.physics;
-    if(state.rideFrames == 0 && state.departureFrames == 0 && (status.bitfield0 & GROUND_FLAG) == 0
+    if(IsWallRideEnabled() && state.rideFrames == 0 && state.departureFrames == 0 && (status.bitfield0 & GROUND_FLAG) == 0
         && ((status.bitfield1 & TRICK_FLAG) != 0 || IsChargeJumpAirborne(playerId))
         && movement.engineSpeed > 5.0f && CanWallRide(status)) {
         UpdateContact(movement, status, physics, state);
@@ -435,7 +441,7 @@ bool UpdateWallRide(Kart::Movement& movement) {
     const u8 playerId = movement.GetPlayerIdx();
     WallRideState& state = wallRideStates[playerId];
     Kart::Status& status = *movement.pointers->kartStatus;
-    if(!CanWallRide(status)) {
+    if(!CanWallRide(status) || !IsWallRideEnabled()) {
         if(state.hopFrames != 0) status.bitfield0 &= ~HOP_FLAG;
         ResetWallRide(playerId);
         return false;
@@ -453,6 +459,10 @@ bool UpdateWallRide(Kart::Movement& movement) {
     if(state.rideFrames != 0) UpdateRide(movement, status, physics, state);
     else if(state.hopFrames != 0) UpdateWallHop(movement, status, physics, state);
     return IsWallRideActive(playerId);
+}
+
+bool IsWallRideEnabled() {
+    return true;
 }
 
 }//namespace Race

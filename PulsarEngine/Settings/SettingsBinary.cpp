@@ -30,6 +30,13 @@ Binary::Binary(u32 pulsarPageCount, u32 userPageCount, u32 trackCount) {
     for (u32 pageIdx = 0; pageIdx < (pulsarPageCount + userPageCount); ++pageIdx) {
         memset(&pages.pages[pageIdx].settings, 0, sizeof(pages.pages[pageIdx].settings));
     }
+    
+    // Set default volume values to 10 (max) for Sound Settings page
+    if (pulsarPageCount >= 12) { // SETTINGSTYPE_SOUND is index 11
+        pages.pages[Settings::SETTINGSTYPE_SOUND].scrollSetting[0] = 10; // Race Music Volume
+        pages.pages[Settings::SETTINGSTYPE_SOUND].scrollSetting[1] = 10; // Engine Volume  
+        pages.pages[Settings::SETTINGSTYPE_SOUND].scrollSetting[2] = 10; // Menu Music Volume
+    }
 
     MiscParams& params = this->GetSection<MiscParams>();
     params.header.magic = MiscParams::miscMagic;
