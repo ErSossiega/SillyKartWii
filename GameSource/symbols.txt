@@ -2751,3 +2751,5 @@ Reset__16MenuKartModelMgrFUc = 0x808332e8
 AllocFromExpHeapEx__3MEMFPQ23MEM9iHeapHeadUii = 0x80198d88
 FreeToExpHeap__3MEMFPQ23MEM9iHeapHeadPv = 0x80199038
 ResetAllkartArchivesLoaders__10ArchiveMgrFv = 0x805423bc
+SetVolume__Q34nw4r3snd11SoundPlayerFf = 0x800a35e0
+PlayEngineSound__Q25Audio9KartActorFUiff = 0x8070c564
