@@ -10,7 +10,7 @@
 
 namespace Pulsar {
 namespace Ghosts { class Mgr; }
-namespace UI { class SettingsPanel; }
+namespace UI { class SettingsPanel; class MyStuffPage; }
 namespace Settings {
 
 class Hook : public DoFuncsHook {
@@ -88,6 +88,12 @@ public:
     static void SaveButtonRemap() {
         if (Mgr::sInstance != nullptr) Mgr::sInstance->RequestSave();
     }
+    static u32 GetMyStuffFolder(u32 kind) {
+        return IsCreated() ? Mgr::sInstance->rawBin->GetSection<MiscParams>().myStuffFolders[kind] : 0;
+    }
+    static void SetMyStuffFolder(u32 kind, u32 hash) {
+        if (IsCreated()) Mgr::sInstance->rawBin->GetSection<MiscParams>().myStuffFolders[kind] = hash;
+    }
     static void SaveGPResult(RKSYSRequester* requester, u32 r4, u32 r5, u32 r6, u32 r7, u32 r8, u32 r9, bool isNew);
     u8 GetSettingValue(Type type, u32 setting) const;
     u8 GetUserSettingValue(UserType type, u32 setting) const;
@@ -111,6 +117,7 @@ private:
 
     friend class System;
     friend class UI::SettingsPanel;
+    friend class UI::MyStuffPage;
     //Two ghosts functions which save the settings
     friend bool Ghosts::Mgr::SaveGhost(const RKSYS::LicenseLdbEntry& entry, u32 ldbPosition, bool isFlap);
     friend void Ghosts::Mgr::CreateAndSaveFiles(Ghosts::Mgr* manager);

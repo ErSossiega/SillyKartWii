@@ -103,7 +103,7 @@ u16 GetLocalOnlineCharacterTables() {
     for (u8 hud = 0; hud < localCount; ++hud) {
         const CharacterId character = SelectedCharacterForHud(hud);
         if (IsCharacter(character)) {
-            packed |= static_cast<u16>((SelectedTable(character) & PACKET_MASK) << (hud * PACKET_BITS));
+            packed |= static_cast<u16>((SharedTable(character, SelectedTable(character)) & PACKET_MASK) << (hud * PACKET_BITS));
         }
     }
     return packed;
@@ -245,9 +245,18 @@ void RestoreCharacterSelectNameText(CharaName &name, CharacterId character) {
 void UpdateCharacterSelectNameText(Pages::CharacterSelect *page, u8 hud) {
     if (page == nullptr || page->names == nullptr || hud >= LOCAL_PLAYER_COUNT) return;
     CharaName &name = page->names[hud];
-    const u32 bmgId = PreviewNameBmgId(hud);
+    const CharacterId character = PreviewCharacter(hud);
+    const u8 table = SelectedTable(character);
+    if (character >= 0 && character < MENU_DRIVER_MODEL_COUNT) {
+        UpdateButtonIcon(*page->ctrlMenuCharSelect.GetButtonDriver(character), character, table);
+    }
+    const char *folderName = GetFolderSkinName(character, table);
+    const u32 bmgId = folderName != nullptr ? reinterpret_cast<u32>(folderName) : PreviewNameBmgId(hud);
     if (characterNameTextControl[hud] == &name && characterNameTextValue[hud] == bmgId) return;
-    if (bmgId != 0) {
+    if (folderName != nullptr) {
+        UI::SetText(name, folderName);
+        characterNameTextOverridden[hud] = true;
+    } else if (bmgId != 0) {
         SetCustomCharacterNameMessage(name, bmgId);
         characterNameTextOverridden[hud] = true;
     } else if (characterNameTextOverridden[hud]) {
@@ -292,7 +301,8 @@ void UpdateCharacterSelectAuthorText(Pages::CharacterSelect *page, u8 hud) {
     if (bmgId != 0 && SetCustomCharacterAuthorMessage(*authorControl, bmgId)) {
         authorControl->isHidden = false;
     } else {
-        authorControl->isHidden = !SetDemoAuthorMessage(*authorControl);
+        const CharacterId character = PreviewCharacter(hud);
+        authorControl->isHidden = IsFolderSkin(character, SelectedTable(character)) || !SetDemoAuthorMessage(*authorControl);
     }
     authorTextControl = authorControl;
     authorTextValue = bmgId;
@@ -469,7 +479,8 @@ void SyncRawCachesToCurrentScene() {
 u8 ResolveMenuTable(CharacterId character) {
     if (forceDefaultMenuDriverBRRES) return TABLE_DEFAULT;
     if (ShouldForceDefaultVotingMenuTable()) return TABLE_DEFAULT;
-    return SelectedTable(character);
+    const u8 table = SelectedTable(character);
+    return IsFolderSkin(character, table) && !HasFolderMenuModel(character, table) ? TABLE_DEFAULT : table;
 }
 
 u32 AlignUp(u32 value, u32 alignment) {

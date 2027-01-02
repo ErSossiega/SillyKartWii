@@ -38,6 +38,7 @@ void SetCurrentMtx(u32 mtx);
 void LoadPosMtxIndx(u32 indx);
 OS::Thread* GetCurrentThread(); //8016d39c
 void SetDrawSync(u16 token); //sets a token, which will be stored in a reg when it reaches the end of the pipeline
+void DrawDone(); //8016eab0
 u16 ReadDrawSync(); //if matches token set with, geometry has been rendered
 void SetLineWidth(u8 width, TexOffset offset);
 

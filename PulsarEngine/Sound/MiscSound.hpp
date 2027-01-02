@@ -9,6 +9,7 @@ namespace Pulsar {
 namespace Sound {
 
 snd::SoundStartable::StartResult PlayExtBRSEQ(snd::SoundStartable& startable, Audio::Handle& handle, const char* fileName, const char* labelName, bool hold);
+void ForgetLooseSounds();
 const char wifiMusicFile[] = "/sound/strm/wifi_bg.brstm";
 const char offlineMusicFile[] = "/sound/strm/offline_bg.brstm";
 const char titleMusicFile[] = "/sound/strm/title_bg.brstm";

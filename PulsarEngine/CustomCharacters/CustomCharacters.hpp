@@ -33,6 +33,7 @@
 #include <MarioKartWii/3D/Scn/ScnMgr.hpp>
 #include <MarioKartWii/3D/Model/Menu/MenuDriverModel.hpp>
 #include <UI/UI.hpp>
+#include <CustomCharacters/CharacterFolders.hpp>
 
 namespace Pulsar {
 namespace CustomCharacters {
@@ -151,7 +152,9 @@ const char *GetDefaultCharacterPostfix(CharacterId character);
 CharacterId StateCharacter(CharacterId character);
 const char *GeneratedCustomPostfix(CharacterId character, u8 table);
 CharacterId MenuBRRESCharacter(CharacterId character);
+bool CustomDriverFileExists(CharacterId character, u8 table);
 bool HasSkin(CharacterId character, u8 table);
+u8 SharedTable(CharacterId character, u8 table);
 u32 SkinNameBmgId(CharacterId character, u8 table);
 u32 SkinAuthorBmgId(CharacterId character, u8 table);
 void SetCustomCharacterNameMessage(LayoutUIControl &control, const char *paneName, u32 bmgId);
@@ -187,6 +190,7 @@ bool SetRaceNameTextIfCustom(LayoutUIControl &control, const char *paneName, u8 
 void UpdateCharacterSelectNameText(Pages::CharacterSelect *page, u8 hud);
 void UpdateCharacterSelectAuthorText(Pages::CharacterSelect *page, u8 hud);
 void UpdateCurrentCharacterSelectAuthorText(u8 hud);
+void UpdateButtonIcon(LayoutUIControl &button, CharacterId character, u8 table);
 void SetPaneVisibleIfPresent(LayoutUIControl &control, const char *paneName, bool visible);
 
 // Heap and loose asset loading helpers.
@@ -199,6 +203,7 @@ u8 ResolveMenuTable(CharacterId character);
 u32 AlignUp(u32 value, u32 alignment);
 bool BuildDriverPath(CharacterId character, u8 table, char *path, u32 pathSize);
 bool DiscFileSize(const char *path, u32 &size);
+void BindRawBRRES(nw4r::g3d::ResFile &resFile, const char *path);
 void *LoadFileToMainRAM(const char *path, EGG::Heap *heap, EGG::DvdRipper::EAllocDirection allocDirection, u32 *outSize);
 
 void ReinitMenuDriverModelMgr(u8 hud, CharacterId character);

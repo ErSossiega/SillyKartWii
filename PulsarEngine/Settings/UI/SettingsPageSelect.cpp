@@ -2,6 +2,7 @@
 #include <Settings/UI/SettingsPanel.hpp>
 #include <Settings/UI/RegionPage.hpp>
 #include <Settings/Settings.hpp>
+#include <UI/MyStuff/MyStuffPage.hpp>
 #include <MarioKartWii/UI/Page/Menu/VSSettings.hpp>
 
 namespace Pulsar {
@@ -73,6 +74,10 @@ UIControl* SettingsPageSelect::CreateControl(u32 id) {
             button.SetMessage(BMG_REGION_BUTTON);
             return &button;
         }
+        if(id == myStuffButtonIdx) {
+            SetText(button, "My Stuff");
+            return &button;
+        }
 
         u32 bmgOffset = 0;
         u32 pageIdx = id;
@@ -129,6 +134,7 @@ void SettingsPageSelect::OnActivate() {
             const bool isOfflineSinglePlayer = (sectionId >= SECTION_SINGLE_P_FROM_MENU && sectionId <= SECTION_SINGLE_P_LIST_RACE_GHOST);
             if(!isOfflineSinglePlayer) isHidden = true;
         }
+        if(i == myStuffButtonIdx) isHidden = ExpSection::GetSection()->GetPulPage<MyStuffPage>() == nullptr;
 
         // Character pages enabled (IKW character layout system)
         // Note: BMG text files need to be added for proper display
@@ -182,6 +188,12 @@ void SettingsPageSelect::OnButtonClick(PushButton& button, u32 hudSlotId) {
         return;
     }
 
+    if(selectedPage == myStuffButtonIdx) {
+        this->nextPageId = static_cast<PageId>(MyStuffPage::id);
+        this->EndStateAnimated(0, button.GetAnimationFrameSize());
+        return;
+    }
+
     SettingsPanel* settingsPanel = ExpSection::GetSection()->GetPulPage<SettingsPanel>();
     if(settingsPanel != nullptr) {
         settingsPanel->sheetIdx = selectedPage;
@@ -202,6 +214,11 @@ void SettingsPageSelect::OnButtonClick(PushButton& button, u32 hudSlotId) {
 void SettingsPageSelect::OnButtonSelect(PushButton& button, u32 hudSlotId) {
     if(button.buttonId == regionButtonIdx) {
         this->bottomText->SetMessage(BMG_REGION_BUTTON);
+        return;
+    }
+    if(button.buttonId == myStuffButtonIdx) {
+        this->bottomText->SetMessage(BMG_TEXT);
+        SetText(*this->bottomText, "Your own menus, music and sounds");
         return;
     }
     u32 bmgOffset = 0;
