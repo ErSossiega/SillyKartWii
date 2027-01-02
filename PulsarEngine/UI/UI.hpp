@@ -9,7 +9,7 @@ namespace UI {
 
 void ChangeImage(LayoutUIControl& control, const char* paneName, const char* tplName);
 const wchar_t* GetCustomMsg(s32 bmgId);
-void SetText(LayoutUIControl& control, const char* text, wchar_t mark = L'\0');
+void SetText(LayoutUIControl& control, const char* text, wchar_t mark = L'\0', const char* paneName = nullptr);
 void UnbindRLMC(lyt::Material* mat);
 void ResetMatColor(lyt::Pane* pane, u32 color);
 /*Expanded pages: (do not necessitate a PulPageId)
@@ -229,7 +229,6 @@ enum BMG {
     BMG_AUTHORS = 0x30000,
 
     // Custom Characters
-    BMG_CUSTOM_CHARACTER_NAME_START = 0x6a00,
     BMG_CUSTOM_CHARACTER_AUTHOR_START = 0x7a00,
 
     // Character names for Settings UI (matching vanilla BMGs)

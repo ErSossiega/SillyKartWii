@@ -100,6 +100,22 @@ static u32 FindMenuModel(u32 folder, const char* code) {
     return FindFile(folder, fileName, false);
 }
 
+static Folder* FindFolder(CharacterId character, u8 table) {
+    if(table == TABLE_DEFAULT) return nullptr;
+    const CharacterId stateCharacter = StateCharacter(character);
+    for(u32 i = 0; i < folderCount; ++i) {
+        if(folders[i].character == stateCharacter && folders[i].table == table) return &folders[i];
+    }
+    return nullptr;
+}
+
+static u8 GetFreeTable(CharacterId character) {
+    u8 table = TABLE_DEFAULT + 1;
+    while(table <= CUSTOM_TABLE_LIMIT && (GetPackCharacter(character, table) != nullptr || FindFolder(character, table) != nullptr
+        || CustomDriverFileExists(character, table))) ++table;
+    return table;
+}
+
 static void ReadFolders() {
     const s32 root = DVD::ConvertPathToEntryNum(foldersRoot);
     if(root < 0 || !IsFolder(root)) return;
@@ -110,34 +126,17 @@ static void ReadFolders() {
         if(character == CHARACTER_NONE) continue;
         for(u32 idx = parent + 1; idx < GetEnd(parent) && folderCount < MAX_CHARACTER_FOLDERS; idx = GetEnd(idx)) {
             if(!HasFileOf(idx, character)) continue;
+            const u8 table = GetFreeTable(character);
+            if(GeneratedCustomPostfix(character, table) == nullptr) break;
             Folder& folder = folders[folderCount++];
             folder.entry = idx;
             folder.character = character;
+            folder.table = table;
             folder.hasMenuModel = FindMenuModel(idx, GetDefaultCharacterPostfix(character)) != 0;
         }
     }
-
-    u8 freeTables[MENU_DRIVER_MODEL_COUNT];
-    memset(freeTables, CUSTOM_TABLE_LIMIT, sizeof(freeTables));
-    for(u32 i = folderCount; i-- > 0;) {
-        const CharacterId character = static_cast<CharacterId>(folders[i].character);
-        u8& table = freeTables[character];
-        while(table != TABLE_DEFAULT && CustomDriverFileExists(character, table)) --table;
-        if(table == TABLE_DEFAULT) continue;
-        GeneratedCustomPostfix(character, table);
-        folders[i].table = table--;
-    }
 }
 static BootHook ReadCharacterFolders(ReadFolders, 4);
-
-static Folder* FindFolder(CharacterId character, u8 table) {
-    if(table == TABLE_DEFAULT) return nullptr;
-    const CharacterId stateCharacter = StateCharacter(character);
-    for(u32 i = 0; i < folderCount; ++i) {
-        if(folders[i].character == stateCharacter && folders[i].table == table) return &folders[i];
-    }
-    return nullptr;
-}
 
 bool IsFolderSkin(CharacterId character, u8 table) {
     return FindFolder(character, table) != nullptr;

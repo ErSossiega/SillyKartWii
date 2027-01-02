@@ -49,7 +49,6 @@ enum {
     TABLE_COUNT = CUSTOM_TABLE_LIMIT + 1,
 
     CHARACTER_COUNT = 0x30,
-    CUSTOM_CHARACTER_NAME_BMG_START = UI::BMG_CUSTOM_CHARACTER_NAME_START,
     CUSTOM_CHARACTER_AUTHOR_BMG_START = UI::BMG_CUSTOM_CHARACTER_AUTHOR_START,
     MENU_DRIVER_MODEL_COUNT = 0x18,
     LOCAL_PLAYER_COUNT = 4,
@@ -101,6 +100,12 @@ struct VoiceGroupBase {
 struct CharacterNameMap {
     const char *name;
     CharacterId character;
+};
+
+struct PackCharacter {
+    CharacterId character;
+    const char *name;
+    const char *author;
 };
 
 enum { AUTHOR_NAME_CONTROL_WORDS = (sizeof(CharaName) + sizeof(u32) - 1) / sizeof(u32) };
@@ -155,10 +160,8 @@ CharacterId MenuBRRESCharacter(CharacterId character);
 bool CustomDriverFileExists(CharacterId character, u8 table);
 bool HasSkin(CharacterId character, u8 table);
 u8 SharedTable(CharacterId character, u8 table);
-u32 SkinNameBmgId(CharacterId character, u8 table);
+const PackCharacter *GetPackCharacter(CharacterId character, u8 table);
 u32 SkinAuthorBmgId(CharacterId character, u8 table);
-void SetCustomCharacterNameMessage(LayoutUIControl &control, const char *paneName, u32 bmgId);
-void SetCustomCharacterNameMessage(LayoutUIControl &control, u32 bmgId);
 bool SetCustomCharacterAuthorMessage(LayoutUIControl &control, u32 bmgId);
 const char *DriverBRRESName(CharacterId character, u8 table);
 
